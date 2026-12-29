@@ -1,0 +1,43 @@
+# Dependencies and build output
+node_modules/
+dist/
+out/
+release/
+*.AppImage
+*.deb
+*.exe
+*.blockmap
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets.json
+identity.json
+infra/coturn/turnserver.generated.conf
+*.generated.*
+
+# Runtime data
+server/data/
+logs/
+*.log
+.pm2/
+npm-debug.log*
+
+# Temporary and editor files
+tmp/
+.tmp/
+.e2e/
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

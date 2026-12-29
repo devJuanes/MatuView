@@ -1,0 +1,10 @@
+services:
+  coturn:
+    image: coturn/coturn:4.6.3
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./turnserver.generated.conf:/etc/coturn/turnserver.conf:ro
+      # For turns: support mount the certificate directory.
+      # - /etc/letsencrypt:/etc/coturn/letsencrypt:ro
+    command: ["-c", "/etc/coturn/turnserver.conf"]

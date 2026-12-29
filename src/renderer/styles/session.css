@@ -1,0 +1,57 @@
+.session { display: flex; flex-direction: column; height: 100%; }
+.session-bar { display: flex; align-items: center; gap: 12px; height: 54px; flex: none; padding: 0 12px 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.session-title { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.session-title > .grow { flex: 0 1 auto; }
+.session-title small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lock-pill { color: var(--green); display: grid; }
+.session-clock { font-size: 12.5px; }
+.session-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+.pending-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.session-body { flex: 1; display: flex; min-height: 0; position: relative; }
+.session-stage { flex: 1; min-width: 0; position: relative; background: var(--color-stage); overflow: hidden; }
+.surface { position: absolute; inset: 0; overflow: auto; }
+.remote-video { display: block; outline: none; }
+.surface.fit { overflow: hidden; }
+.surface.fit .remote-video { width: 100%; height: 100%; object-fit: contain; }
+.surface:not(.fit) .remote-video { max-width: none; }
+.surface.controlling { outline: 2px solid var(--blue); outline-offset: -2px; }
+.surface.controlling .remote-video:focus-visible { outline: none; }
+.surface-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); padding: 24px; z-index: 2; }
+.overlay-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; max-width: 420px; color: var(--muted); }
+.overlay-card > .icon { color: var(--blue); margin-bottom: 6px; }
+.overlay-card h2 { color: var(--text); font-size: 17px; }
+.fp-block { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
+.fp-block small { color: var(--muted); }
+.fp-block code { color: var(--text); font-size: 11.5px; user-select: text; }
+
+.session-stage.hosting { background: var(--bg); display: flex; flex-direction: column; gap: 18px; padding: 24px 28px; overflow: auto; }
+.session-stage.hosting .surface { position: relative; inset: auto; flex: 1; min-height: 180px; border-radius: var(--radius-lg); border: 1px solid var(--line); background: var(--color-stage); }
+.host-info { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px 20px; }
+.host-info .eyebrow { margin: 0; }
+.host-info h2 { font-size: 18px; }
+.host-info .fp-block { margin-top: 2px; }
+
+.session-side { width: 300px; flex: none; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); animation: fade 0.15s; }
+.side-tabs { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.tab { border: 0; background: none; padding: 6px 10px; border-radius: 6px; color: var(--muted); font-weight: 550; }
+.tab.active { background: var(--blue-soft); color: var(--blue-dark); }
+.side-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.chat-messages { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.chat-empty { margin: auto 0; text-align: center; }
+.msg { align-self: flex-start; max-width: 88%; display: flex; flex-direction: column; gap: 2px; }
+.msg p { background: var(--color-fill); padding: 7px 11px; border-radius: 10px 10px 10px 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg small { color: var(--faint); font-size: 11px; }
+.msg.mine { align-self: flex-end; align-items: flex-end; }
+.msg.mine p { background: var(--blue); color: var(--color-on-primary); border-radius: 10px 10px 3px 10px; }
+.chat-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--line); align-items: center; }
+.side-files { padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.transfer.compact { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.transfer.compact .row-sub { flex-wrap: wrap; gap: 8px; }
+.transfer.compact .actions-row { margin-top: 8px; }
+
+@media (max-width: 940px) {
+  .session-side { position: absolute; right: 0; top: 0; bottom: 0; z-index: 5; box-shadow: -8px 0 24px var(--color-shadow); }
+  .session-clock { display: none; }
+}
+
+.active-session { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

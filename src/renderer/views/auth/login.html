@@ -1,0 +1,45 @@
+<section class="auth auth-login">
+  <div data-brand></div>
+  <div class="auth-main">
+    <div class="auth-panel">
+      <div class="auth-logo auth-logo-compact"><img src="assets/logo.svg" alt="" width="32" height="32"><span>MatuView</span></div>
+      <header class="auth-head">
+        <h1 data-i18n="login.title"></h1>
+        <p data-i18n="login.subtitle"></p>
+      </header>
+
+      <div class="form-alert-host" aria-live="polite"></div>
+
+      <form class="auth-form" novalidate>
+        <div class="entry-field">
+          <label for="login-email" data-i18n="auth.email"></label>
+          <div class="entry-control">
+            <span class="entry-lead"><i data-icon="mail" data-size="16"></i></span>
+            <input class="input" id="login-email" name="email" type="email" autocomplete="username" maxlength="254" data-i18n-placeholder="auth.emailPlaceholder" aria-describedby="login-email-error">
+          </div>
+          <small class="field-error" id="login-email-error"></small>
+        </div>
+
+        <div class="entry-field">
+          <label for="login-password" data-i18n="auth.password"></label>
+          <div class="entry-control has-toggle">
+            <span class="entry-lead"><i data-icon="lock" data-size="16"></i></span>
+            <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" data-i18n-placeholder="login.passwordPlaceholder" aria-describedby="login-password-error">
+            <button class="icon-btn entry-toggle" type="button" data-toggle-password="login-password" data-i18n-title="auth.showPassword" aria-pressed="false"><i data-icon="eye" data-size="16"></i></button>
+          </div>
+          <small class="field-error" id="login-password-error"></small>
+        </div>
+
+        <div class="auth-row">
+          <label class="check"><input type="checkbox" name="remember"><span data-i18n="login.remember"></span></label>
+          <button class="link" type="button" data-action="recover" data-i18n="login.forgot"></button>
+        </div>
+
+        <button class="btn btn-primary btn-lg entry-cta block" type="submit" data-i18n="auth.login"></button>
+      </form>
+
+      <p class="auth-switch"><span data-i18n="login.noAccount"></span> <button class="link" type="button" data-action="register" data-i18n="auth.register"></button></p>
+    </div>
+    <footer class="entry-footer" data-i18n="common.footer"></footer>
+  </div>
+</section>

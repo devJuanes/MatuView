@@ -1,0 +1,40 @@
+{
+  "name": "matuview",
+  "productName": "MatuView",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MatuView: acceso y asistencia remota para computadores.",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "node scripts/start.js",
+    "server": "node server/index.js",
+    "test": "node --test tests/*.test.js",
+    "icons": "node scripts/build-icons.js",
+    "build:linux": "node scripts/build.js --platform=linux",
+    "build:win": "node scripts/build.js --platform=win32",
+    "check:server": "node scripts/check-server.js",
+    "setup": "install-electron",
+    "build:all": "npm run build:linux && npm run build:win",
+    "server:setup": "node scripts/server-setup.js",
+    "pm2:start": "node scripts/server-setup.js check && pm2 start ecosystem.config.js",
+    "pm2:restart": "pm2 restart matuview-server --update-env",
+    "pm2:stop": "pm2 stop matuview-server",
+    "pm2:logs": "pm2 logs matuview-server"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "author": "MatuByte S.A.S.",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "26.18.0",
+    "lucide-static": "^1.96.0"
+  },
+  "dependencies": {
+    "@devjuanes/matuclient": "^2.3.0",
+    "koffi": "^3.5.1",
+    "ws": "^8.23.4"
+  }
+}

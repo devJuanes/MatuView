@@ -1,0 +1,106 @@
+/* MatuView Midnight Blue */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-primary: #2563EB;
+  --color-navy: #172554;
+  --color-accent: #3B82F6;
+  --color-bg: #F5F7FB;
+  --color-surface: #FFFFFF;
+  --color-text: #111827;
+  --color-text-muted: #64748B;
+  --color-border: #E2E8F0;
+  --color-success: #16A34A;
+  --color-error: #DC2626;
+
+  --color-primary-hover: #1D4ED8;
+  --color-primary-text: #1D4ED8;
+  --color-primary-soft: #EFF4FE;
+  --color-primary-border: #CFDDFC;
+  --color-surface-subtle: #F8FAFC;
+  --color-fill: #F1F5F9;
+  --color-border-strong: #CBD5E1;
+  --color-text-body: #334155;
+  --color-text-faint: #94A3B8;
+  --color-success-text: #15803D;
+  --color-success-soft: #EDF8F1;
+  --color-warning-text: #A16207;
+  --color-warning-soft: #FEF6E7;
+  --color-warning-border: #F3DDB4;
+  --color-error-text: #B91C1C;
+  --color-error-soft: #FDF0F0;
+  --color-error-border: #F6CACA;
+  --color-stage: #0B1120;
+  --color-backdrop: rgba(15, 23, 42, 0.36);
+  --color-focus: rgba(37, 99, 235, 0.16);
+  --color-on-primary: #FFFFFF;
+  --color-shadow: rgba(15, 23, 42, 0.08);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+  --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.16);
+
+  --radius: 8px;
+  --radius-lg: 12px;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+
+  /* Aliases used by the existing dashboard styles */
+  --blue: var(--color-primary);
+  --blue-dark: var(--color-primary-text);
+  --blue-soft: var(--color-primary-soft);
+  --blue-line: var(--color-primary-border);
+  --bg: var(--color-bg);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-surface-subtle);
+  --line: var(--color-border);
+  --line-strong: var(--color-border-strong);
+  --text: var(--color-text);
+  --muted: var(--color-text-muted);
+  --faint: var(--color-text-faint);
+  --green: var(--color-success-text);
+  --green-soft: var(--color-success-soft);
+  --amber: var(--color-warning-text);
+  --amber-soft: var(--color-warning-soft);
+  --red: var(--color-error);
+  --red-soft: var(--color-error-soft);
+  --shadow: var(--shadow-sm);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #0B1120;
+  --color-surface: #111C30;
+  --color-text: #F1F5F9;
+  --color-text-muted: #94A3B8;
+  --color-border: #25334A;
+
+  --color-primary-hover: #3B82F6;
+  --color-primary-text: #8DB4FA;
+  --color-primary-soft: #16274A;
+  --color-primary-border: #243F70;
+  --color-surface-subtle: #0E1729;
+  --color-fill: #1A2740;
+  --color-border-strong: #34445F;
+  --color-text-body: #CBD5E1;
+  --color-text-faint: #64748B;
+  --color-success-text: #4ADE80;
+  --color-success-soft: #10291F;
+  --color-warning-text: #FBBF24;
+  --color-warning-soft: #2B2310;
+  --color-warning-border: #4D3D17;
+  --color-error-text: #F87171;
+  --color-error-soft: #2E161B;
+  --color-error-border: #5A2530;
+  --color-stage: #060A14;
+  --color-backdrop: rgba(2, 6, 16, 0.6);
+  --color-focus: rgba(59, 130, 246, 0.28);
+  --color-shadow: rgba(0, 0, 0, 0.3);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
+}

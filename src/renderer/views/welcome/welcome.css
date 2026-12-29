@@ -1,0 +1,49 @@
+.welcome { min-height: 100%; display: flex; flex-direction: column; padding: 32px clamp(28px, 6vw, 88px) 22px; background: var(--color-surface); }
+.welcome-brand { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+.welcome-body { flex: 1; display: grid; grid-template-columns: minmax(320px, 1fr) minmax(320px, 1.08fr); gap: clamp(32px, 5vw, 72px); align-items: center; max-width: 1180px; width: 100%; margin: 0 auto; padding: 28px 0; }
+.welcome-brand { max-width: 1180px; width: 100%; margin: 0 auto; }
+.welcome-kicker { color: var(--color-primary-text); font-size: 12px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 12px; }
+.welcome h1 { font-size: clamp(30px, 3.6vw, 42px); line-height: 1.1; letter-spacing: -0.035em; font-weight: 700; }
+.welcome h1:focus { outline: none; }
+.welcome-lead { margin-top: 14px; font-size: 16px; line-height: 1.55; color: var(--color-text-muted); max-width: 440px; }
+.welcome-points { list-style: none; margin: 28px 0 32px; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.welcome-points li { display: flex; gap: 14px; align-items: flex-start; }
+.welcome-points .icon { width: 36px; height: 36px; padding: 9px; border-radius: 9px; background: var(--color-primary-soft); color: var(--color-primary); }
+:root[data-theme='dark'] .welcome-points .icon { color: var(--color-accent); }
+.welcome-points strong { display: block; font-weight: 600; font-size: 14px; }
+.welcome-points span { color: var(--color-text-muted); font-size: 13px; }
+.welcome .entry-cta { min-width: 168px; }
+.welcome-art svg { display: block; width: 100%; height: auto; }
+
+.art-panel { fill: var(--color-bg); stroke: var(--color-border); }
+.art-grid path { stroke: var(--color-border); stroke-dasharray: 3 6; }
+.art-link-bg { stroke: var(--color-primary-border); stroke-width: 8; stroke-linecap: round; }
+.art-link { stroke: var(--color-primary); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 8 10; animation: art-flow 1.4s linear infinite; }
+@keyframes art-flow { to { stroke-dashoffset: -36; } }
+.art-lock rect:first-child { fill: var(--color-primary); }
+.art-lock-body { fill: var(--color-on-primary); }
+.art-lock path { stroke: var(--color-on-primary); stroke-width: 2; }
+.art-frame { fill: var(--color-navy); }
+:root[data-theme='dark'] .art-frame { fill: #0B1120; stroke: var(--color-border-strong); }
+.art-screen { fill: var(--color-surface); }
+.art-bar { fill: var(--color-fill); }
+.art-block { fill: var(--color-primary-soft); }
+.art-accent { fill: var(--color-primary); }
+.art-soft { fill: var(--color-border-strong); }
+.art-cursor { fill: var(--color-text); }
+.art-stand, .art-base { fill: var(--color-border-strong); }
+.art-badge rect:first-child { fill: var(--color-surface); stroke: var(--color-border); }
+.art-status { fill: var(--color-success); }
+.art-text { fill: var(--color-text-muted); }
+
+.entry-footer { text-align: center; color: var(--color-text-muted); font-size: 12px; }
+
+@media (max-width: 900px), (max-height: 640px) {
+  .welcome { padding-top: 22px; padding-bottom: 16px; }
+  .welcome-body { padding: 16px 0; }
+  .welcome-points { gap: 11px; margin: 20px 0 24px; }
+}
+@media (max-width: 860px) {
+  .welcome-body { grid-template-columns: 1fr; gap: 24px; }
+  .welcome-art { order: -1; max-width: 280px; }
+}

@@ -1,0 +1,68 @@
+<section class="auth auth-register">
+  <div data-brand></div>
+  <div class="auth-main">
+    <div class="auth-panel">
+      <div class="auth-logo auth-logo-compact"><img src="assets/logo.svg" alt="" width="32" height="32"><span>MatuView</span></div>
+      <header class="auth-head">
+        <h1 data-i18n="register.title"></h1>
+        <p data-i18n="register.subtitle"></p>
+      </header>
+
+      <div class="form-alert-host" aria-live="polite"></div>
+
+      <form class="auth-form" novalidate>
+        <div class="entry-field">
+          <label for="reg-name" data-i18n="register.name"></label>
+          <div class="entry-control">
+            <span class="entry-lead"><i data-icon="user" data-size="16"></i></span>
+            <input class="input" id="reg-name" name="name" type="text" autocomplete="name" maxlength="80" data-i18n-placeholder="register.namePlaceholder" aria-describedby="reg-name-error">
+          </div>
+          <small class="field-error" id="reg-name-error"></small>
+        </div>
+
+        <div class="entry-field">
+          <label for="reg-email" data-i18n="auth.email"></label>
+          <div class="entry-control">
+            <span class="entry-lead"><i data-icon="mail" data-size="16"></i></span>
+            <input class="input" id="reg-email" name="email" type="email" autocomplete="username" maxlength="254" data-i18n-placeholder="auth.emailPlaceholder" aria-describedby="reg-email-error">
+          </div>
+          <small class="field-error" id="reg-email-error"></small>
+        </div>
+
+        <div class="entry-field">
+          <label for="reg-password" data-i18n="auth.password"></label>
+          <div class="entry-control has-toggle">
+            <span class="entry-lead"><i data-icon="lock" data-size="16"></i></span>
+            <input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" maxlength="128" data-i18n-placeholder="register.passwordPlaceholder" aria-describedby="reg-password-error reg-strength">
+            <button class="icon-btn entry-toggle" type="button" data-toggle-password="reg-password" data-i18n-title="auth.showPassword" aria-pressed="false"><i data-icon="eye" data-size="16"></i></button>
+          </div>
+          <div class="strength" id="reg-strength" data-score="0">
+            <div class="strength-bars"><span></span><span></span><span></span><span></span></div>
+            <span class="strength-label" data-i18n="auth.strength.hint"></span>
+          </div>
+          <small class="field-error" id="reg-password-error"></small>
+        </div>
+
+        <div class="entry-field">
+          <label for="reg-confirm" data-i18n="register.confirm"></label>
+          <div class="entry-control has-toggle">
+            <span class="entry-lead"><i data-icon="lock" data-size="16"></i></span>
+            <input class="input" id="reg-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128" data-i18n-placeholder="register.confirmPlaceholder" aria-describedby="reg-confirm-error">
+            <button class="icon-btn entry-toggle" type="button" data-toggle-password="reg-confirm" data-i18n-title="auth.showPassword" aria-pressed="false"><i data-icon="eye" data-size="16"></i></button>
+          </div>
+          <small class="field-error" id="reg-confirm-error"></small>
+        </div>
+
+        <div class="entry-field">
+          <label class="check"><input type="checkbox" name="terms" aria-describedby="reg-terms-error"><span><span data-i18n="register.accept"></span> <button class="link" type="button" data-action="terms" data-i18n="register.termsLink"></button> <span data-i18n="register.termsSuffix"></span></span></label>
+          <small class="field-error" id="reg-terms-error"></small>
+        </div>
+
+        <button class="btn btn-primary btn-lg entry-cta block" type="submit" data-i18n="auth.register"></button>
+      </form>
+
+      <p class="auth-switch"><span data-i18n="register.hasAccount"></span> <button class="link" type="button" data-action="login" data-i18n="auth.login"></button></p>
+    </div>
+    <footer class="entry-footer" data-i18n="common.footer"></footer>
+  </div>
+</section>

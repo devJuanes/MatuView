@@ -1,0 +1,10 @@
+{
+  "fallback": "es",
+  "languages": [
+    { "code": "es", "name": "Español", "greeting": "¡Hola!", "locale": "es-ES" },
+    { "code": "en", "name": "English", "greeting": "Hello!", "locale": "en-US" },
+    { "code": "pt", "name": "Português", "greeting": "Olá!", "locale": "pt-BR" },
+    { "code": "fr", "name": "Français", "greeting": "Bonjour !", "locale": "fr-FR" },
+    { "code": "de", "name": "Deutsch", "greeting": "Hallo!", "locale": "de-DE" }
+  ]
+}
