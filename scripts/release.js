@@ -62,9 +62,27 @@ function database() {
   return new MatuDB({ url: env.MATUDB_URL, projectId: env.MATUDB_PROJECT_ID, apiKey: env.MATUDB_API_KEY, schema: env.MATUDB_SCHEMA || 'main' });
 }
 
-function gh(args) {
+function gh(args, stdio = 'inherit') {
   const local = path.join(os.homedir(), '.local', 'bin', 'gh');
-  return execFileSync(fs.existsSync(local) ? local : 'gh', args, { stdio: 'inherit' });
+  return execFileSync(fs.existsSync(local) ? local : 'gh', args, { stdio, encoding: 'utf8' });
+}
+
+function uploadedAssets(version) {
+  try {
+    const data = JSON.parse(gh(['release', 'view', `v${version}`, '--repo', REPO, '--json', 'assets'], ['ignore', 'pipe', 'ignore']));
+    return new Map(data.assets.map((a) => [a.name, a]));
+  } catch {
+    return null;
+  }
+}
+
+async function retry(fn) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await fn(); } catch (err) {
+      if (attempt >= 5) throw err;
+      await new Promise((r) => setTimeout(r, attempt * 2000));
+    }
+  }
 }
 
 function hash(file) {
@@ -113,12 +131,27 @@ async function publish(flags) {
   if (flags.local) return;
 
   const db = database();
-  const existing = await db.recent('app_releases', { channel: 'stable' }, 'created_at', 50);
+  const existing = await retry(() => db.recent('app_releases', { channel: 'stable' }, 'created_at', 50));
   const newer = existing.find((r) => isVersion(r.version) && compareVersions(r.version, version) >= 0);
   if (newer) throw new Error(`Ya existe la versión ${newer.version}. Sube la versión con npm run release -- bump patch.`);
 
-  gh(['release', 'create', `v${version}`, ...files, path.join(out, 'release.json'), '--repo', REPO, '--title', `MatuView ${version}`, '--notes', notes || `MatuView ${version}`]);
-  await db.insert('app_releases', { version, channel: 'stable', mandatory, published: true, notes, manifest, signature });
+  const uploaded = uploadedAssets(version);
+  if (uploaded) {
+    // Resume a publication whose installers were already uploaded.
+    const same = Object.values(assets).every((a) => {
+      const u = uploaded.get(a.file);
+      return u && u.size === a.size && (!u.digest || u.digest === `sha256:${a.sha256}`);
+    });
+    if (!same) throw new Error(`v${version} ya existe en GitHub con otros instaladores.`);
+    gh(['release', 'upload', `v${version}`, path.join(out, 'release.json'), '--clobber', '--repo', REPO]);
+  } else {
+    gh(['release', 'create', `v${version}`, ...files, path.join(out, 'release.json'), '--repo', REPO, '--title', `MatuView ${version}`, '--notes', notes || `MatuView ${version}`]);
+  }
+  await retry(async () => {
+    const row = await db.one('app_releases', { version });
+    if (row?.signature === signature) return;
+    await db.insert('app_releases', { version, channel: 'stable', mandatory, published: true, notes, manifest, signature });
+  });
   console.log(`MatuView ${version} publicada. El servidor descargará los instaladores y avisará a las aplicaciones.`);
 }
 
