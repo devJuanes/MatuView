@@ -1,7 +1,7 @@
 {
   "name": "matuview",
   "productName": "MatuView",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "MatuView: acceso y asistencia remota para computadores.",
   "main": "src/main/index.js",

@@ -112,6 +112,7 @@ async function bootstrap() {
   } catch { /* the desktop does not offer global shortcuts */ }
   const devices = new DeviceBook(file('devices.json'), identity.id);
   const history = new RecordList(file('history.json'));
+  devices.backfill(history.list());
   const transferRecords = new RecordList(file('transfers.json'));
   const platform = PLATFORMS.includes(process.platform) ? process.platform : 'other';
   const signaling = new SignalingClient(identity, () => ({ name: settings.get().deviceName, platform, version: app.getVersion() }), {
@@ -258,6 +259,7 @@ async function bootstrap() {
     syncing = auth.history().then((entries) => {
       if (!auth.session || auth.session.user?.id !== account) return;
       history.merge(entries);
+      devices.backfill(history.list());
       emit('history', history.list());
     }).catch((err) => console.warn('history:', err.message)).finally(() => {
       syncing = null;

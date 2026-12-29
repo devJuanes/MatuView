@@ -283,13 +283,11 @@ function registerIpc(ctx) {
     return syncPrefs();
   });
 
+  const livePeer = () => (sessions.current?.sessionId ? sessions.current.peer : null);
   handle('devices:add', (payload, _win, remote) => {
     const { id, alias } = remote ? { id: sessions.current.target } : v.object(payload);
     v.deviceId(id);
-    const current = sessions.current?.peer?.id === id ? sessions.current.peer : null;
-    const past = history.list().find((h) => h.peerId === id && h.peerName);
-    const known = current || (past ? { name: past.peerName, platform: past.platform } : null);
-    devices.add({ id, alias: alias || '', peer: known });
+    devices.add({ id, alias: alias || '', peer: devices.describe(id, history.list(), sessions.current?.peer) });
     syncDevices();
     sessions.publish();
   });
@@ -315,11 +313,7 @@ function registerIpc(ctx) {
       if (!devices.pinnedKey(id)) v.error('errors.deviceUnlinked');
       if (pin.configured) await pin.verify(code);
       if (pin.locked) v.error('errors.appLocked');
-      if (!devices.get(id)) {
-        const current = sessions.current?.peer?.id === id ? sessions.current.peer : null;
-        const past = history.list().find((h) => h.peerId === id && h.peerName);
-        devices.add({ id, peer: current || (past ? { name: past.peerName, platform: past.platform } : null) });
-      }
+      if (!devices.get(id)) devices.add({ id, peer: devices.describe(id, history.list(), sessions.current?.peer) });
     }
     devices.setTrusted(id, trusted);
     syncDevices();
@@ -332,12 +326,8 @@ function registerIpc(ctx) {
     return true;
   });
   handle('devices:known', () => {
-    const seen = new Map();
-    for (const h of history.list()) {
-      if (seen.has(h.peerId) || devices.get(h.peerId) || !devices.pinnedKey(h.peerId)) continue;
-      seen.set(h.peerId, { id: h.peerId, name: h.peerName || '', platform: h.platform || '' });
-    }
-    return [...seen.values()].slice(0, 30);
+    const live = livePeer();
+    return devices.candidates(history.list(), live).map((d) => ({ ...d, online: live?.id === d.id ? true : ctx.presence.get(d.id) ?? null }));
   });
   handle('devices:remove', (id) => { devices.remove(id); syncDevices(); sessions.publish(); afterRevocation(); });
   handle('devices:revokeAuthorized', async (_p, win) => {

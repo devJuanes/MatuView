@@ -7,9 +7,10 @@ const v = require('../../shared/validation');
 class DeviceBook {
   constructor(file, selfId) {
     this.selfId = selfId;
-    this.store = new JsonStore(file, { devices: [], known: {} });
+    this.store = new JsonStore(file, { devices: [], known: {}, peers: {} });
     if (!Array.isArray(this.store.data.devices)) this.store.data.devices = [];
     if (!this.store.data.known) this.store.data.known = {};
+    if (!this.store.data.peers || typeof this.store.data.peers !== 'object') this.store.data.peers = {};
   }
 
   list() {
@@ -31,8 +32,9 @@ class DeviceBook {
   }
 
   remember(peer) {
-    const { known } = this.store.data;
+    const { known, peers } = this.store.data;
     known[peer.id] = peer.publicKey;
+    peers[peer.id] = { name: peer.name || '', platform: peer.platform || '', seenAt: new Date().toISOString() };
     const entry = this.get(peer.id);
     if (entry) {
       entry.publicKey = peer.publicKey;
@@ -40,6 +42,39 @@ class DeviceBook {
       entry.name = peer.name;
     }
     this.save();
+  }
+
+  /** Recovers names for keys pinned by versions that only kept them in the history. */
+  backfill(history) {
+    const { known, peers } = this.store.data;
+    let changed = false;
+    for (const h of history) {
+      if (!known[h.peerId] || peers[h.peerId] || !h.peerName) continue;
+      peers[h.peerId] = { name: h.peerName, platform: h.platform || '', seenAt: h.startedAt || '' };
+      changed = true;
+    }
+    if (changed) this.save();
+  }
+
+  describe(id, history = [], live = null) {
+    if (live?.id === id) return { name: live.name || '', platform: live.platform || '' };
+    const peer = this.store.data.peers[id];
+    if (peer?.name) return { name: peer.name, platform: peer.platform || '' };
+    const past = history.find((h) => h.peerId === id && h.peerName);
+    return past ? { name: past.peerName, platform: past.platform || '' } : null;
+  }
+
+  /** Every verified peer that is not saved yet, newest first. */
+  candidates(history = [], live = null) {
+    const { known, peers } = this.store.data;
+    const lastSeen = new Map();
+    for (const h of history) if (!lastSeen.has(h.peerId)) lastSeen.set(h.peerId, Date.parse(h.startedAt) || 0);
+    const when = (id) => (live?.id === id ? Infinity : Math.max(Date.parse(peers[id]?.seenAt) || 0, lastSeen.get(id) || 0));
+    return Object.keys(known)
+      .filter((id) => known[id] && id !== this.selfId && !this.get(id))
+      .sort((a, b) => (when(b) - when(a)) || 0)
+      .slice(0, 200)
+      .map((id) => ({ id, name: '', platform: '', ...this.describe(id, history, live) }));
   }
 
   isAuthorized(peer) {
@@ -67,11 +102,12 @@ class DeviceBook {
     if (this.get(id)) v.error('errors.deviceExists');
     if (this.store.data.devices.length >= 200) v.error('errors.deviceLimit');
     const known = this.store.data.known[id] || null;
+    const info = peer?.name ? peer : this.store.data.peers[id] || peer;
     this.store.data.devices.unshift({
       id,
       alias: alias ? v.text(alias, 'Alias', { max: 48 }) : '',
-      name: peer?.name || '',
-      platform: peer?.platform || '',
+      name: info?.name || '',
+      platform: info?.platform || '',
       publicKey: known,
       authorized: false,
       trusted: false,
@@ -100,7 +136,9 @@ class DeviceBook {
   }
 
   remove(id) {
-    this.require(id);
+    const entry = this.require(id);
+    const { known, peers } = this.store.data;
+    if (known[id] && !peers[id] && entry.name) peers[id] = { name: entry.name, platform: entry.platform || '', seenAt: entry.addedAt || '' };
     this.store.data.devices = this.store.data.devices.filter((d) => d.id !== id);
     this.save();
   }
@@ -108,6 +146,7 @@ class DeviceBook {
   forget(id) {
     v.deviceId(id);
     delete this.store.data.known[id];
+    delete this.store.data.peers[id];
     const entry = this.get(id);
     if (entry) {
       entry.publicKey = null;

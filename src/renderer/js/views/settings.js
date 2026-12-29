@@ -342,10 +342,37 @@ function devicesTab(s) {
 /* Trusted access */
 
 let knownLoading = false;
+let knownSource = null;
+const currentSource = () => [state.devices, state.history, state.session.sessionId || null];
+const knownStale = () => !state.knownDevices || !knownSource || currentSource().some((value, i) => value !== knownSource[i]);
+
 async function loadKnown() {
-  if (knownLoading) return;
+  if (knownLoading || !knownStale()) return;
   knownLoading = true;
-  try { set({ knownDevices: await api.devices.known() }); } catch { set({ knownDevices: [] }); } finally { knownLoading = false; }
+  knownSource = currentSource();
+  try {
+    set({ knownDevices: await api.devices.known() });
+  } catch {
+    set({ knownDevices: state.knownDevices || [] });
+  } finally {
+    knownLoading = false;
+    if (knownStale()) setTimeout(loadKnown);
+  }
+}
+
+function trustCandidates() {
+  const account = (state.accountDevices?.list || []).filter((d) => d.id !== state.identity.id && !d.revoked);
+  const byId = new Map(account.map((d) => [d.id, d]));
+  const fill = (d) => {
+    const linked = byId.get(d.id);
+    if (!linked) return d;
+    return { ...d, name: d.name || linked.name, platform: d.platform || linked.platform, online: d.online ?? linked.online };
+  };
+  const saved = new Set(state.devices.map((d) => d.id));
+  const known = (state.knownDevices || []).filter((d) => !saved.has(d.id)).map((d) => ({ ...d, recent: true }));
+  const listed = new Set([...saved, ...known.map((d) => d.id)]);
+  const pending = state.knownDevices ? account.filter((d) => !listed.has(d.id)) : [];
+  return [...state.devices.map(fill), ...known.map(fill), ...pending.map(({ id, name, platform, online }) => ({ id, name, platform, online }))];
 }
 
 function trustRow(d) {
@@ -366,9 +393,13 @@ function trustRow(d) {
 }
 
 function trustTab(s) {
-  if (!state.knownDevices) setTimeout(loadKnown);
-  const saved = new Set(state.devices.map((d) => d.id));
-  const list = [...state.devices, ...(state.knownDevices || []).filter((d) => !saved.has(d.id)).map((d) => ({ ...d, recent: true }))];
+  if (knownStale()) setTimeout(loadKnown);
+  const accounts = state.accountDevices;
+  if (!loadingSoon && (!accounts || (!accounts.loading && Date.now() - accounts.at > 60000))) {
+    loadingSoon = true;
+    setTimeout(() => { loadingSoon = false; if (!state.accountDevices?.loading) loadAccountDevices(); });
+  }
+  const list = trustCandidates();
   return [
     section('shield-check', t('trust.title'),
       h('p', { class: 'muted small' }, t('trust.intro')),
@@ -514,7 +545,7 @@ const TABS = [
   ['appearance', 'palette', appearanceTab, []],
   ['language', 'languages', languageTab, []],
   ['security', 'lock', securityTab, ['devices']],
-  ['trust', 'shield-check', trustTab, ['devices', 'knownDevices']],
+  ['trust', 'shield-check', trustTab, ['devices', 'knownDevices', 'accountDevices', 'history', 'session']],
   ['notifications', 'bell', notificationsTab, []],
   ['devices', 'monitor-smartphone', devicesTab, ['devices', 'accountDevices', 'server']],
   ['files', 'folder-sync', filesTab, []],
@@ -531,7 +562,7 @@ export function settingsNeeds(keys) {
 
 function open(id) {
   if (id === state.settingsTab) return;
-  if (id === 'trust') state.knownDevices = null;
+  if (id === 'trust') knownSource = null;
   if (id === 'devices' && state.accountDevices && !state.accountDevices.loading && Date.now() - state.accountDevices.at > 15000) state.accountDevices = null;
   set({ settingsTab: id });
   const content = document.getElementById('content');

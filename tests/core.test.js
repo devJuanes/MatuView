@@ -60,6 +60,43 @@ test('device authorization is bound to the pinned key', () => {
   assert.ok(!book.checkKey(id, other));
 });
 
+test('every verified peer can be trusted independently', () => {
+  const file = path.join(tmp(), 'd.json');
+  const peer = (name, platform) => {
+    const { publicKey } = keys.generateKeyPair();
+    return { id: keys.deviceIdFromPublicKey(publicKey), publicKey, name, platform };
+  };
+  const desktop = peer('Linux', 'linux');
+  const phone = peer('Pixel', 'other');
+  const legacy = peer('Windows', 'win32');
+  fs.writeFileSync(file, JSON.stringify({ devices: [], known: { [legacy.id]: legacy.publicKey } }));
+
+  const book = new DeviceBook(file, '123456789');
+  book.backfill([{ peerId: legacy.id, peerName: legacy.name, platform: legacy.platform, startedAt: '2020-01-01T00:00:00.000Z' }]);
+  book.remember(desktop);
+  book.remember(phone);
+
+  const reopened = new DeviceBook(file, '123456789');
+  const list = reopened.candidates([], phone);
+  assert.strictEqual(list[0].id, phone.id);
+  assert.deepStrictEqual(new Set(list.map((d) => d.name)), new Set(['Linux', 'Pixel', 'Windows']));
+
+  for (const p of [desktop, phone, legacy]) {
+    reopened.add({ id: p.id, peer: reopened.describe(p.id) });
+    reopened.setTrusted(p.id, true);
+  }
+  assert.deepStrictEqual(reopened.candidates(), []);
+  for (const p of [desktop, phone, legacy]) assert.ok(reopened.isTrusted(p));
+  reopened.setTrusted(desktop.id, false);
+  assert.ok(!reopened.isTrusted(desktop));
+  assert.ok(reopened.isTrusted(phone));
+
+  reopened.remove(phone.id);
+  assert.deepStrictEqual(reopened.candidates(), [{ id: phone.id, name: 'Pixel', platform: 'other' }]);
+  reopened.forget(phone.id);
+  assert.deepStrictEqual(reopened.candidates(), []);
+});
+
 test('turn credentials follow the coturn REST format', () => {
   const { username, credential } = turnCredentials('secret', '123456789', 60, 0);
   assert.strictEqual(username, '60:123456789');
