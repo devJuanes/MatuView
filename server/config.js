@@ -69,6 +69,9 @@ function loadConfig(env = process.env) {
     maxPerIp: Number(env.MATUVIEW_MAX_PER_IP || 40),
     sessionGraceMs: Number(env.MATUVIEW_SESSION_GRACE_MS ?? 20000),
     trustProxy: env.MATUVIEW_TRUST_PROXY === 'true',
+    releasesDir: env.MATUVIEW_RELEASES_DIR || '',
+    releasesMirror: env.MATUVIEW_RELEASES_MIRROR ?? (production ? 'https://github.com/devJuanes/MatuView/releases/download' : ''),
+    relayCapacity: Number(env.MATUVIEW_RELAY_CAPACITY_MBPS || 200) * 1_000_000,
     production,
     accounts: loadAccounts(env),
   };
@@ -84,6 +87,8 @@ function loadConfig(env = process.env) {
   for (const [name, value] of [['MATUVIEW_REQUEST_TIMEOUT_MS', config.requestTimeoutMs], ['MATUVIEW_MAX_CONNECTIONS', config.maxConnections], ['MATUVIEW_MAX_PER_IP', config.maxPerIp]]) {
     if (!(value > 0)) throw new Error(`${name} no es válido.`);
   }
+  if (config.releasesMirror && !/^https:\/\//.test(config.releasesMirror)) throw new Error('MATUVIEW_RELEASES_MIRROR debe usar https://.');
+  if (!(config.relayCapacity >= 0)) throw new Error('MATUVIEW_RELAY_CAPACITY_MBPS no es válido.');
   if (!(config.sessionGraceMs >= 0 && config.sessionGraceMs <= 120000)) throw new Error('MATUVIEW_SESSION_GRACE_MS fuera de rango.');
   if (production) {
     const problems = [

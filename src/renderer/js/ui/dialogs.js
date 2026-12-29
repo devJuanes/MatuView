@@ -9,12 +9,15 @@ import { setLoading } from '../../views/auth/form.js';
 let incoming = null;
 let picker = null;
 let pendingSources = null;
+let control = null;
 
 export function resetDialogs() {
   incoming?.m.close();
   incoming = null;
   picker?.close();
   picker = null;
+  control?.m.close();
+  control = null;
 }
 
 export function syncDialogs() {
@@ -51,14 +54,12 @@ export function syncDialogs() {
       tone: s.keyMismatch ? 'danger' : 'info',
       dismissable: false,
       body: h('form', { class: 'stack', novalidate: true, onSubmit: (e) => { e.preventDefault(); if (!s.keyMismatch) submit(); } },
-        h('p', {}, h('strong', {}, deviceName(state, p.id, p.name)), ' ', t('incoming.wants')),
-        h('div', { class: 'peer-box' },
-          h('div', { class: 'peer-line' }, h('span', { class: 'mono' }, formatId(p.id)), h('span', { class: 'muted' }, platformName(p.platform)),
-            authorized ? badge(t('incoming.authorized'), 'success') : p.known ? badge(t('incoming.known'), 'primary') : badge(t('incoming.first'), 'neutral')),
-          h('small', { class: 'muted' }, t('common.fingerprint')), h('code', { class: 'selectable' }, p.fingerprint)),
+        peerCard(deviceName(state, p.id, p.name), p.id, p.platform,
+          s.trusted ? badge(t('trust.badge'), 'success') : authorized ? badge(t('incoming.authorized'), 'success') : p.known ? badge(t('incoming.known'), 'primary') : badge(t('incoming.first'), 'neutral')),
+        h('p', {}, t('incoming.wants')),
         s.keyMismatch
           ? h('p', { class: 'danger-text' }, t('incoming.mismatchText'))
-          : h('p', { class: 'muted small' }, t('incoming.hint')),
+          : h('p', { class: 'muted small' }, t(s.trusted ? 'incoming.trustedHint' : 'incoming.hint')),
         !s.keyMismatch && state.info.capabilities?.capture === 'portal' && h('p', { class: 'muted small' }, t('platform.capturePortal')),
         pin?.el,
         pin && h('button', { type: 'submit', hidden: true })),
@@ -80,6 +81,42 @@ export function syncDialogs() {
     picker.close();
     picker = null;
   }
+}
+
+function peerCard(name, id, platform, tag) {
+  return h('div', { class: 'peer-card' },
+    h('div', { class: 'peer-avatar', 'aria-hidden': 'true' }, (name.trim()[0] || '?').toLocaleUpperCase()),
+    h('div', { class: 'grow' }, h('strong', { class: 'truncate' }, name),
+      h('small', { class: 'muted' }, platformName(platform), ' · ', h('span', { class: 'mono' }, formatId(id)))),
+    tag);
+}
+
+export function showControlRequest(request) {
+  control?.m.close();
+  control = null;
+  if (!request || state.settings.pin?.locked) return;
+  const answer = (allow) => {
+    if (control?.id !== request.id) return;
+    control.m.close();
+    control = null;
+    attempt(() => api.control.answer({ id: request.id, allow }));
+  };
+  const deny = button(t('dialog.deny'), { onClick: () => answer(false) });
+  deny.setAttribute('autofocus', '');
+  const m = modal({
+    title: t('dialog.controlTitle'),
+    iconName: 'mouse-pointer-2',
+    dismissable: false,
+    body: h('div', { class: 'stack' },
+      peerCard(request.name, request.peerId, request.platform),
+      h('p', {}, t('dialog.controlMessage', { name: request.name })),
+      h('ul', { class: 'perk-list' },
+        h('li', {}, h('span', { class: 'perk-icon' }, icon('keyboard', 16)), h('span', {}, t('dialog.controlKeyboard'))),
+        h('li', {}, h('span', { class: 'perk-icon' }, icon('pointer-off', 16)), h('span', {}, t('dialog.controlRevoke')))),
+      request.shortcut && h('p', { class: 'muted small' }, t('session.shortcut', { shortcut: request.shortcut }))),
+    actions: [deny, button(t('dialog.allowControl'), { variant: 'primary', iconName: 'check', onClick: () => answer(true) })],
+  });
+  control = { m, id: request.id };
 }
 
 export function showSourcePicker(sources) {

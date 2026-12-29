@@ -34,7 +34,7 @@ class HttpAuthProvider {
     return Boolean(this.baseUrl);
   }
 
-  async request(method, path, { body, token } = {}) {
+  async request(method, path, { body, token, maxSize = 64 * 1024 } = {}) {
     if (!this.configured) {
       throw new AuthError('unavailable');
     }
@@ -52,7 +52,7 @@ class HttpAuthProvider {
     }
     const text = await res.text().catch(() => '');
     let data = {};
-    if (text && text.length < 64 * 1024) {
+    if (text && text.length < maxSize) {
       try { data = JSON.parse(text); } catch { data = {}; }
     }
     if (res.ok) return data && typeof data === 'object' ? data : {};
@@ -76,6 +76,8 @@ class HttpAuthProvider {
   changePassword(token, current, next) { return this.request('POST', '/v1/auth/password', { token, body: { current, next } }); }
   devices(token) { return this.request('GET', '/v1/auth/devices', { token }); }
   revokeDevice(token, id) { return this.request('POST', '/v1/auth/devices/revoke', { token, body: { id } }); }
+  history(token) { return this.request('GET', '/v1/auth/history', { token, maxSize: 512 * 1024 }); }
+  hideHistory(token, id) { return this.request('POST', '/v1/auth/history/hide', { token, body: id ? { id } : { all: true } }); }
   resetPassword(email) { return this.request('POST', '/v1/auth/password-reset', { body: { email } }); }
 }
 

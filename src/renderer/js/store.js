@@ -19,6 +19,8 @@ export const state = {
   settingsTab: 'account',
   diagnostics: null,
   accountDevices: null,
+  knownDevices: null,
+  update: { status: 'idle' },
 };
 
 export function set(patch) {

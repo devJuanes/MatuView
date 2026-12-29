@@ -1,7 +1,8 @@
 import { t } from '../../modules/i18n.js';
 import { askPin } from '../ui/security.js';
 import { h, icon } from '../ui/dom.js';
-import { api, state } from '../store.js';
+import { api, state, navigate } from '../store.js';
+import { setTrust } from '../ui/trust.js';
 import { formatId, deviceName, platformName, isValidId } from '../format.js';
 import { button, iconButton, pageHeader, emptyState, badge, modal, field, input, attempt, confirmDialog, toast } from '../ui/components.js';
 import { idInput, connectTo, canConnect, copyIdButton } from '../ui/connection.js';
@@ -33,8 +34,12 @@ export function openDeviceForm(device, presetId = '') {
 
 export function toggleAuthorization(d) {
   const next = !d.authorized;
-  if (next && state.settings.unattended) return askPin({ title: t('security.confirmWithPin'), run: (pin) => api.devices.authorize({ id: d.id, authorized: true, pin }) });
-  return attempt(() => api.devices.authorize({ id: d.id, authorized: next }));
+  if (!next) return attempt(() => api.devices.authorize({ id: d.id, authorized: false }));
+  return confirmDialog({ title: t('dialog.authorizeTitle', { name: deviceName(state, d.id) }), text: t('dialog.authorizeDetail'), confirm: t('devices.authorize') }).then((ok) => {
+    if (!ok) return undefined;
+    if (state.settings.pin?.configured) return askPin({ title: t('security.confirmWithPin'), run: (pin) => api.devices.authorize({ id: d.id, authorized: true, pin }) });
+    return attempt(() => api.devices.authorize({ id: d.id, authorized: true }));
+  });
 }
 
 function row(d) {
@@ -45,19 +50,19 @@ function row(d) {
       h('div', { class: 'row-title' },
         h('strong', { class: 'truncate' }, deviceName(state, d.id)),
         badge(...presence, true),
-        d.authorized && badge(t('devices.authorized'), 'primary')),
+        d.trusted ? badge(t('trust.badge'), 'success') : d.authorized && badge(t('devices.authorized'), 'primary')),
       h('div', { class: 'row-sub' },
         h('span', { class: 'mono' }, formatId(d.id)),
         d.platform && h('span', {}, platformName(d.platform)),
-        d.fingerprint
-          ? h('span', { class: 'mono fingerprint', title: t('devices.fingerprintHint') }, d.fingerprint)
-          : h('span', {}, t('devices.unlinked')))),
+        !d.fingerprint && h('span', {}, t('devices.unlinked')))),
     h('div', { class: 'row-actions' },
-      button(t(d.authorized ? 'devices.unauthorize' : 'devices.authorize'), {
+      state.settings.accessPolicy === 'authorized' && !d.trusted && button(t(d.authorized ? 'devices.unauthorize' : 'devices.authorize'), {
         size: 'sm', iconName: d.authorized ? 'shield' : 'shield-check', disabled: !d.fingerprint,
         title: t(d.fingerprint ? 'devices.authorizeHint' : 'devices.firstConnect'),
         onClick: () => toggleAuthorization(d),
       }),
+      iconButton(d.trusted ? 'shield-check' : 'shield', t(!d.fingerprint ? 'devices.firstConnect' : d.trusted ? 'trust.disable' : 'trust.enable'),
+        () => setTrust(d, !d.trusted), { disabled: !d.fingerprint, variant: d.trusted ? 'active' : '' }),
       button(t('common.connect'), { size: 'sm', variant: 'primary', disabled: !canConnect() || d.online === false, onClick: () => connectTo(d.id) }),
       copyIdButton(d.id),
       iconButton('pencil', t('common.edit'), () => openDeviceForm(d)),
@@ -71,14 +76,15 @@ function row(d) {
 export function renderDevices() {
   const list = state.devices;
   const policy = state.settings.accessPolicy === 'authorized';
-  const note = policy ? (state.settings.unattended ? 'devices.noteUnattended' : 'devices.noteAuthorized') : 'devices.noteDefault';
+  const note = policy ? 'devices.noteAuthorized' : 'devices.noteDefault';
   return h('div', { class: 'view' },
     pageHeader(t('nav.devices'), t('devices.subtitle'), [
       list.length > 0 && button(t('common.refresh'), { iconName: 'refresh-cw', disabled: state.server.state !== 'online', onClick: () => attempt(() => api.devices.refresh()) }),
       button(t('devices.add'), { variant: 'primary', iconName: 'plus', onClick: () => openDeviceForm() }),
     ]),
     list.length > 0 && h('div', { class: 'notice' }, icon('shield', 16),
-      h('span', {}, t(note))),
+      h('span', { class: 'grow' }, t(note)),
+      button(t('trust.manage'), { size: 'sm', variant: 'ghost', onClick: () => navigate('settings', 'trust') })),
     list.length
       ? h('div', { class: 'panel list' }, list.map(row))
       : h('div', { class: 'panel' }, emptyState('laptop', t('devices.emptyTitle'), t('devices.emptyText'),

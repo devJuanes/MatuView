@@ -3,7 +3,8 @@ import { api, state, set, subscribe } from './store.js';
 import { iconButton, button, toast, attempt } from './ui/components.js';
 import { saveDevice } from './ui/connection.js';
 import { formatId, deviceName } from './format.js';
-import { rtc, startRtc, stopRtc, sendInput, requestQuality, QUALITY } from './rtc/controller.js';
+import { rtc, startRtc, stopRtc, sendInput, requestQuality, QUALITY, chatVisible } from './rtc/controller.js';
+import { chime, handleIncoming } from './ui/notify.js';
 import { SessionView, sessionLabel } from './views/session.js';
 import { applyTheme } from '../modules/theme.js';
 import { initI18n, setLanguage, language, t } from '../modules/i18n.js';
@@ -135,7 +136,7 @@ class DesktopView extends SessionView {
       h('strong', { class: 'truncate' }, deviceName(state, id, s.peer?.name)),
       h('span', { class: 'desktop-status muted' }, status),
       h('span', { class: 'mono muted desktop-id' }, formatId(id)),
-      s.peer && connected && h('span', { class: 'lock-pill', title: t('session.encryption', { fingerprint: s.peer.fingerprint }) }, icon('lock', 13)),
+      s.peer && connected && h('span', { class: 'lock-pill', title: t('session.encryption') }, icon('lock', 13)),
       s.peer && s.sessionId && !s.peer.saved && iconButton('plus', t('devices.saveThis'), () => saveDevice(id)));
 
     const tools = [];
@@ -150,12 +151,13 @@ class DesktopView extends SessionView {
       const filesPending = state.transfers.some((x) => x.status === 'pending');
       if (filesPending && !this.notifiedFile) this.sideMode = 'files';
       this.notifiedFile = filesPending;
-      if (this.sideMode === 'chat') rtc.unread = 0;
+      rtc.chatOpen = this.sideMode === 'chat';
+      if (chatVisible()) rtc.unread = 0;
       const files = state.transfers.length;
       const mode = files && !rtc.unread ? 'files' : 'chat';
       const count = rtc.unread + files;
       const panel = iconButton(mode === 'files' ? 'folder-sync' : 'message-square', `${t('chat.title')} · ${t('files.tab')}`, () => this.setSide(this.sideMode || mode), { variant: this.sideMode ? 'active' : '' });
-      if (count && !this.sideMode) panel.append(h('span', { class: 'count' }, count > 9 ? '9+' : count));
+      if ((count && !this.sideMode) || (rtc.unread && this.sideMode === 'files')) panel.append(h('span', { class: 'count' }, count > 9 ? '9+' : count));
       tools.push(panel);
       this.viewBtn = iconButton('scan', t('desktop.view'), () => this.toggleMenu(), { variant: `desktop-view-btn${this.menuOpen ? ' active' : ''}` });
       this.viewBtn.setAttribute('aria-expanded', String(this.menuOpen));
@@ -233,6 +235,8 @@ const HANDLERS = {
   theme: (resolved) => { if (state.settings.theme === 'system') applyTheme(resolved); },
   notice: ({ message, tone }) => { if (!state.settings.pin?.locked) toast(message, tone); },
   fileAction: (data) => FILE_ACTIONS[data.action]?.(data),
+  chime: (kind) => chime(kind),
+  openPanel: (mode) => view?.openPanel(mode),
   window: (patch) => {
     const wasFull = state.window.fullscreen;
     set({ window: { ...state.window, ...patch } });
@@ -265,6 +269,12 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape' && view.menuOpen) view.toggleMenu(false);
 });
 window.addEventListener('beforeunload', () => stopRtc());
+window.addEventListener('focus', () => { if (view && rtc.unread) view.update(); });
+rtc.onIncoming = (event) => {
+  const peer = state.session.peer;
+  if (!peer) return;
+  handleIncoming(event, { api, state, peerName: deviceName(state, peer.id, peer.name), open: (mode) => view?.openPanel(mode) });
+};
 
 async function boot() {
   api.onEvent(({ type, data }) => HANDLERS[type]?.(data));

@@ -1,7 +1,7 @@
 {
   "name": "matuview",
   "productName": "MatuView",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "MatuView: acceso y asistencia remota para computadores.",
   "main": "src/main/index.js",
@@ -15,6 +15,8 @@
     "check:server": "node scripts/check-server.js",
     "setup": "install-electron",
     "build:all": "npm run build:linux && npm run build:win",
+    "release": "node scripts/release.js",
+    "db:migrate": "node scripts/migrate.js",
     "server:setup": "node scripts/server-setup.js",
     "pm2:start": "node scripts/server-setup.js check && pm2 start ecosystem.config.js",
     "pm2:restart": "pm2 restart matuview-server --update-env",

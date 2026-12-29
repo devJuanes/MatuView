@@ -1,8 +1,9 @@
 import { api, state, set } from '../store.js';
 import { PeerSession } from './peer.js';
 import { FileChannel } from './files.js';
+import { dismissBanner } from '../ui/notify.js';
 
-export const rtc = { peer: null, files: null, chat: [], unread: 0, chatOpen: false, stream: null, local: null };
+export const rtc = { peer: null, files: null, chat: [], unread: 0, chatOpen: false, stream: null, local: null, onIncoming: null };
 
 export function startRtc(config) {
   stopRtc();
@@ -15,6 +16,8 @@ export function startRtc(config) {
   });
   rtc.peer = peer;
   rtc.files = new FileChannel(peer);
+  rtc.files.onRequest = (file) => rtc.onIncoming?.({ kind: 'file', ...file });
+  rtc.files.onSettled = (id) => dismissBanner(id);
   set({ rtcTick: Date.now(), link: null });
   if (config.role === 'host') {
     peer.startHost().catch((err) => {
@@ -41,9 +44,15 @@ function onChannel(name, data) {
     const text = msg.text.trim().slice(0, 2000);
     if (!text) return;
     pushChat({ mine: false, text, at: new Date().toISOString() });
-    if (!rtc.chatOpen || state.route !== 'remote') rtc.unread++;
+    const seen = chatVisible();
+    if (!seen) rtc.unread++;
     set({ chatTick: Date.now() });
+    rtc.onIncoming?.({ kind: 'chat', text, seen });
   }
+}
+
+export function chatVisible() {
+  return rtc.chatOpen && state.route === 'remote' && document.hasFocus() && !state.settings.pin?.locked;
 }
 
 function pushChat(message) {

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MatuView · Acceso remoto rápido y seguro</title>
+  <meta name="description" content="Accede a tus computadores y brinda asistencia remota desde cualquier lugar con MatuView. Disponible para Windows y Linux.">
+  <meta name="theme-color" content="#2563EB">
+  <meta property="og:title" content="MatuView · Acceso remoto rápido y seguro">
+  <meta property="og:description" content="Tus computadores, donde estés. Acceso remoto fluido para Windows y Linux.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://matuview.matubyte.com/">
+  <meta property="og:image" content="https://matuview.matubyte.com/assets/icon.png">
+  <link rel="canonical" href="https://matuview.matubyte.com/">
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/site.js" defer></script>
+</head>
+<body>
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#inicio"><img src="/assets/logo.svg" alt="" width="32" height="32">MatuView</a>
+      <nav class="links" aria-label="Principal">
+        <a href="#funciones">Funciones</a>
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#seguridad">Seguridad</a>
+        <a href="#preguntas">Preguntas</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="#descargar">Descargar</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="inicio">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="dot"></span>Acceso y asistencia remota</span>
+          <h1>Tus computadores, <span class="accent">donde estés.</span></h1>
+          <p class="lead">Conéctate a tu equipo de casa o de la oficina y trabaja como si estuvieras frente a él. Fluido, privado y listo en segundos.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" data-download="win-x64" href="/download/win-x64">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z" fill="currentColor"/></svg>
+              Descargar para Windows
+            </a>
+            <a class="btn btn-ghost btn-lg" data-download="linux-deb-x64" href="/download/linux-deb-x64">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6M12 19h8"/></svg>
+              Descargar para Linux
+            </a>
+          </div>
+          <p class="meta" data-version>Windows 10/11 · Ubuntu, Debian y otras distribuciones Linux</p>
+        </div>
+
+        <div class="mock" aria-hidden="true">
+          <div class="mock-window">
+            <div class="mock-bar">
+              <img src="/assets/logo.svg" alt="" width="16" height="16"><b>Oficina</b>
+              <span class="pill"><i></i>Conectado</span>
+              <span class="mock-end">Terminar</span>
+            </div>
+            <div class="mock-screen">
+              <div class="mock-app">
+                <div class="mock-side"><i></i><i></i><i></i><i></i></div>
+                <div class="mock-body">
+                  <div class="mock-line w60"></div>
+                  <div class="mock-cards"><i></i><i></i><i></i></div>
+                  <div class="mock-chart"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                </div>
+              </div>
+              <svg class="mock-cursor" viewBox="0 0 24 24"><path d="M4 3l7 18 2.5-7.5L21 11z" fill="#fff" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+          <div class="float float-chat"><b>Laura</b><span>¿Me ayudas con el reporte?</span></div>
+          <div class="float float-file"><span class="file-ico">PDF</span><div><b>Informe.pdf</b><span class="bar"><i></i></span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="funciones">
+      <div class="wrap">
+        <div class="heading">
+          <span class="kicker">Funciones</span>
+          <h2>Todo lo que necesitas para trabajar a distancia</h2>
+          <p>Una sola aplicación para acceder a tus equipos y ayudar a otras personas.</p>
+        </div>
+        <div class="grid">
+          <article class="card"><span class="ico"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span><h3>Control fluido</h3><p>Imagen nítida y un cursor que responde al instante, incluso fuera de tu red.</p></article>
+          <article class="card"><span class="ico"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><h3>Acceso a tus equipos</h3><p>Marca tus dispositivos como de confianza y entra directamente sin que nadie tenga que aceptar.</p></article>
+          <article class="card"><span class="ico"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg></span><h3>Transferencia de archivos</h3><p>Envía y recibe documentos e imágenes durante la sesión, con vista previa.</p></article>
+          <article class="card"><span class="ico"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><h3>Chat integrado</h3><p>Conversa con la otra persona mientras la ayudas y recibe avisos de cada mensaje.</p></article>
+          <article class="card"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg></span><h3>Historial de conexiones</h3><p>Consulta tus sesiones anteriores y vuelve a conectarte con un clic.</p></article>
+          <article class="card"><span class="ico"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg></span><h3>Siempre al día</h3><p>Las nuevas versiones se instalan desde la misma aplicación, sin reinstalar nada.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="como-funciona">
+      <div class="wrap">
+        <div class="heading">
+          <span class="kicker">Cómo funciona</span>
+          <h2>Conectado en tres pasos</h2>
+        </div>
+        <ol class="steps">
+          <li><span>1</span><h3>Instala MatuView</h3><p>Descarga la aplicación en los dos computadores e inicia sesión con tu cuenta.</p></li>
+          <li><span>2</span><h3>Escribe el ID</h3><p>Cada equipo tiene un ID único. Introdúcelo en el computador desde el que quieres conectarte.</p></li>
+          <li><span>3</span><h3>Empieza a trabajar</h3><p>Acepta la conexión o usa un dispositivo de confianza y toma el control de inmediato.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section dark" id="seguridad">
+      <div class="wrap split">
+        <div>
+          <span class="kicker">Seguridad</span>
+          <h2>Tú decides quién entra</h2>
+          <p class="lead">Cada sesión viaja cifrada entre tus equipos y solo se abre cuando tú lo permites.</p>
+        </div>
+        <ul class="checks">
+          <li><b>Conexiones cifradas</b><span>Tu pantalla, tus archivos y tus mensajes se protegen de extremo a extremo.</span></li>
+          <li><b>Permisos bajo tu control</b><span>Aprueba cada acceso o confía solo en los dispositivos que elijas.</span></li>
+          <li><b>Bloqueo con PIN</b><span>Protege la aplicación en tu computador con un PIN personal.</span></li>
+          <li><b>Termina cuando quieras</b><span>Corta cualquier sesión al instante desde la aplicación.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="descargar">
+      <div class="wrap">
+        <div class="heading">
+          <span class="kicker">Descargas</span>
+          <h2>Descarga MatuView</h2>
+          <p data-release>Elige la versión para tu sistema operativo.</p>
+        </div>
+        <div class="downloads">
+          <article class="download" data-platform="windows">
+            <span class="os"><svg viewBox="0 0 24 24"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z" fill="currentColor"/></svg></span>
+            <h3>Windows</h3>
+            <p>Windows 10 y Windows 11 · 64 bits</p>
+            <a class="btn btn-primary" data-download="win-x64" href="/download/win-x64">Descargar instalador</a>
+            <small data-size="win-x64">Instalador .exe</small>
+          </article>
+          <article class="download" data-platform="linux">
+            <span class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6M12 19h8"/></svg></span>
+            <h3>Linux</h3>
+            <p>Ubuntu, Debian y otras distribuciones · 64 bits</p>
+            <a class="btn btn-primary" data-download="linux-deb-x64" href="/download/linux-deb-x64">Descargar .deb</a>
+            <small data-size="linux-deb-x64">Paquete .deb</small>
+            <a class="alt-link" data-download="linux-appimage-x64" href="/download/linux-appimage-x64">Otras distribuciones: AppImage</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="preguntas">
+      <div class="wrap narrow">
+        <div class="heading">
+          <span class="kicker">Preguntas frecuentes</span>
+          <h2>¿Tienes dudas?</h2>
+        </div>
+        <details><summary>¿Puedo conectarme desde otra red?</summary><p>Sí. MatuView funciona a través de internet, así que puedes acceder a tus equipos desde cualquier lugar.</p></details>
+        <details><summary>¿Cómo entro a mi computador si no hay nadie frente a él?</summary><p>En ese computador, abre Configuración y marca tu otro dispositivo como de confianza. Desde ese momento podrás conectarte y tomar el control directamente.</p></details>
+        <details><summary>¿Funciona entre Windows y Linux?</summary><p>Sí. Puedes controlar un equipo Windows desde Linux y al contrario.</p></details>
+        <details><summary>¿Tengo que reinstalar para actualizar?</summary><p>No. Cuando hay una nueva versión, MatuView te avisa y la instala desde la misma aplicación.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="#inicio"><img src="/assets/logo.svg" alt="" width="24" height="24">MatuView</a>
+      <p>© <span data-year>2026</span> <a href="https://matubyte.com/" rel="noopener">MatuByte S.A.S.</a> Todos los derechos reservados.</p>
+    </div>
+  </footer>
+</body>
+</html>

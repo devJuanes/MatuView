@@ -8,6 +8,9 @@ const { MAX_SIGNAL_SIZE } = require('../src/shared/protocol');
 const { DeviceRegistry } = require('./registry');
 const { Signaling } = require('./signaling');
 const { createAccountHandler, clientIp } = require('./accounts/handler');
+const { ReleaseService } = require('./releases');
+const { createWebHandler } = require('./web');
+const official = require('../src/main/core/official.json');
 
 function createServer(config, log = () => {}) {
   const registry = new DeviceRegistry(config.dataDir);
@@ -16,6 +19,23 @@ function createServer(config, log = () => {}) {
     isOnline: (id, accountId) => registry.connection(id)?.account?.id === accountId,
   });
   const signaling = new Signaling({ registry, config, log, accounts: accounts.service, directory: accounts.directory });
+
+  let realtime = null;
+  if (accounts.service && config.production) {
+    const { RealtimeManager } = require('@devjuanes/matuclient');
+    realtime = new RealtimeManager({ ...accounts.service.db.config, projectId: config.accounts.matudb.projectId });
+  }
+  const releases = new ReleaseService({
+    dir: config.releasesDir || (config.dataDir ? require('node:path').join(config.dataDir, 'releases') : ''),
+    db: accounts.service?.db || null,
+    realtime,
+    publicKey: config.updateKey ?? official.updateKey ?? '',
+    mirror: config.releasesMirror || '',
+    log: (message) => log('info', message),
+  });
+  signaling.releases = releases;
+  releases.on('change', (release) => signaling.broadcastRelease(release));
+  const web = createWebHandler(releases);
 
   const httpHandler = (req, res) => {
     if (accounts.matches(req.url)) return accounts.handle(req, res);
@@ -30,6 +50,7 @@ function createServer(config, log = () => {}) {
       if (!config.production) Object.assign(health, { online: registry.online.size, sessions: signaling.sessions.sessions.size });
       return res.end(JSON.stringify(health));
     }
+    if (web(req, res)) return;
     res.writeHead(404);
     res.end();
   };
@@ -78,14 +99,19 @@ function createServer(config, log = () => {}) {
     server,
     registry,
     signaling,
+    releases,
     useTls,
     listen: () => new Promise((resolve, reject) => {
       server.once('error', reject);
-      server.listen(config.port, config.host, () => resolve(server.address()));
+      server.listen(config.port, config.host, () => {
+        releases.start().catch((err) => log('warn', err.message));
+        resolve(server.address());
+      });
     }),
     close: () => new Promise((resolve) => {
       clearInterval(heartbeat);
       clearInterval(revalidation);
+      releases.stop();
       for (const req of [...signaling.sessions.requests.values()]) signaling.sessions.takeRequest(req.id);
       for (const session of [...signaling.sessions.sessions.values()]) signaling.endSession(session, 'offline');
       for (const ws of wss.clients) ws.terminate();

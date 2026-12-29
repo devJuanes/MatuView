@@ -14,6 +14,8 @@ import { rules, setLoading, showAlert } from '../../views/auth/form.js';
 import { toggleAuthorization } from './devices.js';
 import { sessionLabel } from './session.js';
 import { renderAbout } from './about.js';
+import { setTrust, trustPerks } from '../ui/trust.js';
+import { chime } from '../ui/notify.js';
 
 const save = (patch, message) => attempt(() => api.settings.update(patch), message);
 const refresh = () => set({ settings: { ...state.settings } });
@@ -224,17 +226,9 @@ function securityTab(s) {
       })), s.accessPolicy, (value) => {
         if (value !== s.accessPolicy) updateSecurity({ accessPolicy: value, unattended: false }, t('policy.saved'));
       }, 'policies'),
-      s.accessPolicy === 'authorized' && (state.info.capabilities.unattended
-        ? toggle(t('security.unattended'), t('security.unattendedHint'), s.unattended, (v) => updateSecurity({ unattended: v }))
-        : notice('info', t('platform.noUnattended'))),
       state.input.available && toggle(t('settings.allowControl'), t('settings.controlConsent'), s.allowControl, (v) => save({ allowControl: v }))),
-    authorizedList(),
+    s.accessPolicy === 'authorized' && authorizedList(),
     platformNotes(),
-    section('key-round', t('settings.fingerprint'),
-      h('div', { class: 'identity-box' },
-        h('div', { class: 'identity-head' }, h('code', { class: 'selectable' }, state.identity.fingerprint),
-          state.identity.protection === 'os' ? badge(t('settings.keyOs'), 'success') : badge(t('settings.keyFile'), 'warning')),
-        h('small', { class: 'muted' }, t('settings.fingerprintHint')))),
   ];
 }
 
@@ -271,7 +265,7 @@ function deviceDetails(d) {
       d.linkedAt && [t('accountDevices.linked'), longDate(d.linkedAt)],
       d.lastUsedAt && [t('accountDevices.lastUsed'), formatDate(d.lastUsedAt)],
       d.lastSeenAt && [t('accountDevices.lastSeen'), formatDate(d.lastSeenAt)],
-      saved?.fingerprint && [t('common.fingerprint'), h('code', {}, saved.fingerprint)],
+      saved?.trusted && [t('trust.title'), badge(t('trust.badge'), 'success')],
     ]),
     actions: [button(t('common.close'), { onClick: () => dialog.close() })],
   });
@@ -295,7 +289,7 @@ function deviceRow(d) {
       h('div', { class: 'row-title' },
         h('strong', { class: 'truncate' }, d.name),
         self && badge(t('accountDevices.current'), 'primary'),
-        saved?.authorized && badge(t('devices.authorized'), 'primary'),
+        saved?.trusted ? badge(t('trust.badge'), 'success') : saved?.authorized && badge(t('devices.authorized'), 'primary'),
         deviceStatus(d)),
       h('div', { class: 'row-sub' }, h('span', { class: 'mono' }, formatId(d.id)), h('span', {}, platformName(d.platform)),
         !d.online && d.lastSeenAt && h('span', {}, t('accountDevices.seen', { date: formatDate(d.lastSeenAt) })))),
@@ -343,6 +337,66 @@ function devicesTab(s) {
           h('div', { class: 'row-sub' }, h('span', { class: 'mono' }, formatId(d.id)), d.platform && h('span', {}, platformName(d.platform)))),
         button(t('devices.unauthorize'), { size: 'sm', onClick: () => toggleAuthorization(d) }))))),
   ];
+}
+
+/* Trusted access */
+
+let knownLoading = false;
+async function loadKnown() {
+  if (knownLoading) return;
+  knownLoading = true;
+  try { set({ knownDevices: await api.devices.known() }); } catch { set({ knownDevices: [] }); } finally { knownLoading = false; }
+}
+
+function trustRow(d) {
+  const linked = Boolean(d.publicKey || d.recent);
+  const name = deviceName(state, d.id, d.name);
+  const box = h('input', {
+    type: 'checkbox', class: 'switch', checked: Boolean(d.trusted), disabled: !linked, 'aria-label': `${t('trust.title')}: ${name}`,
+    onChange: (e) => setTrust(d, e.target.checked),
+  });
+  return h('div', { class: `mini-row trust-row${d.trusted ? ' on' : ''}` },
+    h('div', { class: `avatar small${d.trusted ? ' trusted' : ''}` }, icon(d.trusted ? 'shield-check' : 'monitor', 16)),
+    h('div', { class: 'grow' },
+      h('div', { class: 'row-title' }, h('strong', { class: 'truncate' }, name), d.trusted && badge(t('trust.badge'), 'success'),
+        d.online === true && badge(t('server.state.online'), 'success', true)),
+      h('div', { class: 'row-sub' }, h('span', { class: 'mono' }, formatId(d.id)), d.platform && h('span', {}, platformName(d.platform)),
+        !linked && h('span', {}, t('devices.firstConnect')))),
+    box);
+}
+
+function trustTab(s) {
+  if (!state.knownDevices) setTimeout(loadKnown);
+  const saved = new Set(state.devices.map((d) => d.id));
+  const list = [...state.devices, ...(state.knownDevices || []).filter((d) => !saved.has(d.id)).map((d) => ({ ...d, recent: true }))];
+  return [
+    section('shield-check', t('trust.title'),
+      h('p', { class: 'muted small' }, t('trust.intro')),
+      trustPerks(),
+      s.accessPolicy === 'deny' && notice('ban', t('trust.denied'), 'warning'),
+      !state.info.capabilities.unattended && notice('info', t('trust.portal'), 'warning'),
+      !s.allowControl && notice('info', t('trust.noControl'), 'warning'),
+      !s.allowFiles && notice('info', t('trust.noFiles'), 'warning')),
+    section('laptop', t('trust.devices'),
+      list.length
+        ? h('div', { class: 'mini-list' }, list.map(trustRow))
+        : h('p', { class: 'muted' }, t('trust.empty')),
+      h('p', { class: 'muted small' }, t('trust.footer'))),
+  ];
+}
+
+/* Notifications */
+
+function notificationsTab(s) {
+  const sound = toggle(t('notify.sound'), t('notify.soundHint'), s.notificationSound, (v) => {
+    save({ notificationSound: v });
+    if (v) chime('chat');
+  });
+  sound.querySelector('input').disabled = !s.notifications;
+  return section('bell', t('notify.title'),
+    toggle(t('notify.enable'), t('notify.enableHint'), s.notifications, (v) => save({ notifications: v })),
+    sound,
+    s.notifications && s.notificationSound && h('div', { class: 'actions-row' }, button(t('notify.test'), { size: 'sm', iconName: 'volume-2', onClick: () => chime('chat') })));
 }
 
 /* File transfer */
@@ -459,11 +513,13 @@ const TABS = [
   ['account', 'circle-user-round', accountTab, []],
   ['appearance', 'palette', appearanceTab, []],
   ['language', 'languages', languageTab, []],
-  ['security', 'shield-check', securityTab, ['devices']],
+  ['security', 'lock', securityTab, ['devices']],
+  ['trust', 'shield-check', trustTab, ['devices', 'knownDevices']],
+  ['notifications', 'bell', notificationsTab, []],
   ['devices', 'monitor-smartphone', devicesTab, ['devices', 'accountDevices', 'server']],
   ['files', 'folder-sync', filesTab, []],
   ['connection', 'network', connectionTab, ['server', 'session', 'link', 'diagnostics']],
-  ['about', 'info', renderAbout, []],
+  ['about', 'info', renderAbout, ['update']],
 ];
 
 const current = () => TABS.find(([id]) => id === state.settingsTab) || TABS[0];
@@ -475,6 +531,7 @@ export function settingsNeeds(keys) {
 
 function open(id) {
   if (id === state.settingsTab) return;
+  if (id === 'trust') state.knownDevices = null;
   if (id === 'devices' && state.accountDevices && !state.accountDevices.loading && Date.now() - state.accountDevices.at > 15000) state.accountDevices = null;
   set({ settingsTab: id });
   const content = document.getElementById('content');

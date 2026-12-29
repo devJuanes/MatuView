@@ -33,7 +33,7 @@ class SessionManager extends EventEmitter {
       if (!s) return;
       // An established session waits briefly for signaling to come back.
       if (retrying && s.sessionId && s.linkUp) {
-        if (s.control !== 'off') this.stopControl();
+        if (s.control !== 'off') this.stopControl({ transient: true });
         clearTimeout(s.resumeTimer);
         s.resumeTimer = setTimeout(() => { if (this.current === s) this.finish('@server.serverLost', 'failed', false); }, 20000);
         s.resumeTimer.unref?.();
@@ -69,6 +69,7 @@ class SessionManager extends EventEmitter {
       keyMismatch: Boolean(s.keyMismatch),
       requiresPin: s.requiresPin || false,
       unattended: Boolean(s.unattended),
+      trusted: Boolean(s.peer && this.devices.isTrusted?.(s.peer)),
     };
   }
 
@@ -164,6 +165,7 @@ class SessionManager extends EventEmitter {
           clearTimeout(s.resumeTimer);
           s.resumeTimer = null;
           for (const payload of s.outbox.splice(0)) this.signaling.send({ type: 'signal', sessionId: s.sessionId, token: s.token, payload });
+          if (s.role === 'host') this.inviteControl(s);
         }
         break;
       case 'session.ice':
@@ -193,6 +195,21 @@ class SessionManager extends EventEmitter {
     if (policy === 'pin' && !this.pin?.configured) return deny();
     const requiresPin = policy === 'pin';
     this.current = this.blank({ state: 'incoming', role: 'host', requestId, peer, target: peer.id, keyMismatch, requiresPin });
+    if (!keyMismatch && this.devices.isTrusted?.(peer) && this.canHostUnattended?.()) {
+      // Trusted devices are accepted even while the local interface is locked.
+      const s = this.current;
+      s.unattended = true;
+      s.requiresPin = false;
+      if (!this.signaling.send({ type: 'session.respond', requestId, accept: true })) {
+        this.current = null;
+        return undefined;
+      }
+      s.approved = true;
+      s.state = 'accepting';
+      this.await(s, 12000, '@reason.noResponse');
+      this.publish();
+      return undefined;
+    }
     if (unattended && policy === 'authorized' && this.pin?.configured && !this.pin.locked && !keyMismatch && this.devices.isAuthorized(peer) && this.canHostUnattended?.()) {
       const s = this.current;
       s.unattended = true;
@@ -229,6 +246,7 @@ class SessionManager extends EventEmitter {
       peer, sessionId, token,
       startedAt: new Date().toISOString(),
       iceServers,
+      relayBudget: Number.isFinite(msg.relayBudget) && msg.relayBudget > 0 ? msg.relayBudget : null,
       state: s.role === 'host' ? 'sharing' : 'negotiating',
     });
     this.publish();
@@ -245,7 +263,7 @@ class SessionManager extends EventEmitter {
       const sources = await this.capture.list();
       if (this.current !== s) return this.capture.reset();
       if (!sources.length) return this.finish('@reason.noScreen', 'cancelled');
-      if (this.capture.usesSystemPicker || sources.length === 1 || s.unattended) return this.chooseSource(sources[0].id);
+      if (this.capture.usesSystemPicker || sources.length === 1 || s.unattended || this.devices.isTrusted?.(s.peer)) return this.chooseSource(sources[0].id);
       this.emit('sources', sources);
     } catch (err) {
       if (this.current === s) this.finish(err.key ? `@${err.key}` : err.message, 'failed');
@@ -268,6 +286,7 @@ class SessionManager extends EventEmitter {
       iceServers: s.iceServers,
       iceTransportPolicy: this.relayOnly ? 'relay' : 'all',
       quality: this.settings.quality(),
+      relayBudget: s.relayBudget || null,
     });
   }
 
@@ -343,9 +362,11 @@ class SessionManager extends EventEmitter {
       }
       s.state = 'connected';
       this.publish();
+      if (s.role === 'host') this.inviteControl(s);
+      else if (s.invited) this.acceptInvite(s);
     } else if (state === 'reconnecting') {
       if (s.state !== 'connected') return;
-      if (s.control !== 'off') this.stopControl();
+      if (s.control !== 'off') this.stopControl({ transient: true });
       s.state = 'reconnecting';
       this.await(s, 45000, '@reason.webrtcClosed');
       this.publish();
@@ -377,9 +398,23 @@ class SessionManager extends EventEmitter {
     this.setControl(s, 'pending');
   }
 
-  stopControl() {
+  /** Offers control to a trusted viewer as soon as the session is live. */
+  inviteControl(s) {
+    if (this.current !== s || s.role !== 'host' || s.state !== 'connected' || s.control !== 'off' || s.controlWithdrawn) return;
+    if (!this.devices.isTrusted?.(s.peer) || !this.settings.get().allowControl || !this.input.kind) return;
+    this.control('invite');
+  }
+
+  acceptInvite(s) {
+    if (s.role !== 'viewer' || s.state !== 'connected') return;
+    s.invited = false;
+    if (s.control === 'off') this.requestControl();
+  }
+
+  stopControl({ transient = false } = {}) {
     const s = this.current;
     if (!s?.sessionId || s.control === 'off') return;
+    if (s.role === 'host' && !transient) s.controlWithdrawn = true;
     if (s.role === 'host') {
       this.input.disable();
       s.consent?.abort();
@@ -400,31 +435,45 @@ class SessionManager extends EventEmitter {
       }
       return;
     }
+    if (action === 'invite') {
+      s.invited = true;
+      this.acceptInvite(s);
+    }
     if (action === 'grant' && s.control === 'pending') {
       if (s.state === 'connected') this.setControl(s, 'granted');
       else { this.control('release'); this.setControl(s, 'off'); }
     }
     if (action === 'deny' || action === 'revoke') {
+      const was = s.control;
       this.setControl(s, 'off');
-      this.emit('notice', reason || (action === 'deny' ? '@control.denied' : '@control.revoked'), 'warning');
+      if (was !== 'off') this.emit('notice', reason || (action === 'deny' ? '@control.denied' : '@control.revoked'), 'warning');
     }
   }
 
   async onControlRequest(s) {
     if (s.control !== 'off') return;
-    if (this.pin?.locked) return this.control('deny', '@control.hostLocked');
+    const trusted = () => Boolean(this.devices.isTrusted?.(s.peer)) && !s.controlWithdrawn;
+    const blocked = () => this.pin?.locked && !trusted();
+    if (blocked()) return this.control('deny', '@control.hostLocked');
+    if (s.state === 'negotiating' && trusted()) {
+      // The viewer may finish connecting a moment before the host.
+      const deadline = Date.now() + 5000;
+      while (this.current === s && s.state === 'negotiating' && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+      if (this.current !== s || s.control !== 'off') return undefined;
+    }
     if (s.state !== 'connected') return this.control('deny', '@errors.notConnected');
     if (!this.settings.get().allowControl) return this.control('deny', '@control.disabled');
     if (!this.input.kind) return this.control('deny', '@control.unsupported');
-    if (s.lastControlAsk && Date.now() - s.lastControlAsk < 5000) return this.control('deny', '@control.wait');
-    s.lastControlAsk = Date.now();
+    const automatic = trusted();
+    if (!automatic && s.lastControlAsk && Date.now() - s.lastControlAsk < 5000) return this.control('deny', '@control.wait');
+    if (!automatic) s.lastControlAsk = Date.now();
     const consent = new AbortController();
     s.consent = consent;
     const still = () => this.current === s && !consent.signal.aborted;
     this.setControl(s, 'pending');
-    const allowed = await this.confirmControl(s.peer, fingerprint(s.peer.publicKey), consent.signal);
+    const allowed = automatic ? true : await this.confirmControl(s.peer, fingerprint(s.peer.publicKey), consent.signal);
     if (!still()) return;
-    if (!allowed || this.pin?.locked) {
+    if (!allowed || blocked() || (automatic && !trusted())) {
       this.control('deny', '@control.denied');
       return this.setControl(s, 'off');
     }
@@ -439,7 +488,7 @@ class SessionManager extends EventEmitter {
       return this.setControl(s, 'off');
     }
     if (!still()) return this.input.disable();
-    if (this.pin?.locked) {
+    if (blocked() || (automatic && !trusted())) {
       this.input.disable();
       this.control('deny', '@control.hostLocked');
       return this.setControl(s, 'off');

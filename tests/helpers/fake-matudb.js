@@ -9,7 +9,7 @@ const UNIQUE = { devices: ['id', 'public_key'], remote_sessions: ['request_id'],
 /** In-memory stand-in that speaks the HTTP protocol of @devjuanes/matuclient. */
 function fakeMatuDB() {
   const users = new Map();
-  const tables = { accounts: [], auth_sessions: [], refresh_tokens: [], audit_events: [], devices: [], account_devices: [], remote_sessions: [] };
+  const tables = { accounts: [], auth_sessions: [], refresh_tokens: [], audit_events: [], devices: [], account_devices: [], remote_sessions: [], app_releases: [] };
   const state = { failAccounts: 0, recovered: [] };
   const server = http.createServer((req, res) => {
     let raw = '';

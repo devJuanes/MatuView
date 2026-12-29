@@ -6,9 +6,9 @@ const v = require('../../shared/validation');
 const { LANGUAGES } = require('../../shared/i18n');
 
 const QUALITIES = {
-  low: { width: 1280, height: 720, fps: 15, bitrate: 1_200_000 },
-  balanced: { width: 1600, height: 1000, fps: 24, bitrate: 2_500_000 },
-  high: { width: 1920, height: 1200, fps: 30, bitrate: 5_000_000 },
+  low: { width: 1280, height: 800, fps: 20, bitrate: 2_000_000 },
+  balanced: { width: 1920, height: 1200, fps: 30, bitrate: 6_000_000 },
+  high: { width: 2560, height: 1600, fps: 30, bitrate: 12_000_000 },
 };
 const POLICIES = ['ask', 'pin', 'authorized', 'deny'];
 const LEGACY_POLICIES = { anyone: 'ask', nobody: 'deny' };
@@ -32,6 +32,8 @@ const SCHEMA = {
   language: (x) => v.oneOf(x, 'language', LANGUAGES),
   onboarding: (x) => v.oneOf(x, 'onboarding', ['welcome', 'setup', 'done']),
   lockEnabled: (x) => v.boolean(x, 'lockEnabled'),
+  notifications: (x) => v.boolean(x, 'notifications'),
+  notificationSound: (x) => v.boolean(x, 'notificationSound'),
   autoLockMinutes: (x) => v.oneOf(Number(x), 'autoLockMinutes', LOCK_TIMEOUTS),
 };
 
@@ -52,6 +54,8 @@ class Settings {
       onboarding: 'welcome',
       lockEnabled: true,
       autoLockMinutes: 10,
+      notifications: true,
+      notificationSound: true,
     };
     this.store = new JsonStore(file, {});
     this.values = { ...defaults };

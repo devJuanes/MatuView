@@ -6,17 +6,40 @@ class SessionRegistry {
   constructor() {
     this.requests = new Map();
     this.sessions = new Map();
+    this.byDevice = new Map();
+  }
+
+  index(deviceId, kind, entry) {
+    const slot = this.byDevice.get(deviceId) || { requests: new Set(), sessions: new Set() };
+    slot[kind].add(entry);
+    this.byDevice.set(deviceId, slot);
+  }
+
+  unindex(deviceId, kind, entry) {
+    const slot = this.byDevice.get(deviceId);
+    if (!slot) return;
+    slot[kind].delete(entry);
+    if (!slot.requests.size && !slot.sessions.size) this.byDevice.delete(deviceId);
   }
 
   isBusy(deviceId) {
-    for (const req of this.requests.values()) if (req.from === deviceId || req.to === deviceId) return true;
-    for (const s of this.sessions.values()) if (s.viewer === deviceId || s.host === deviceId) return true;
-    return false;
+    return this.byDevice.has(deviceId);
+  }
+
+  removeSession(id) {
+    const session = this.sessions.get(id);
+    if (!session) return false;
+    this.sessions.delete(id);
+    this.unindex(session.viewer, 'sessions', session);
+    this.unindex(session.host, 'sessions', session);
+    return true;
   }
 
   createRequest(id, from, to, timer) {
     const req = { id, from, to, timer, requestedAt: Date.now(), accounts: {}, keys: {} };
     this.requests.set(id, req);
+    this.index(from, 'requests', req);
+    this.index(to, 'requests', req);
     return req;
   }
 
@@ -25,6 +48,8 @@ class SessionRegistry {
     if (!req) return null;
     clearTimeout(req.timer);
     this.requests.delete(id);
+    this.unindex(req.from, 'requests', req);
+    this.unindex(req.to, 'requests', req);
     return req;
   }
 
@@ -35,6 +60,7 @@ class SessionRegistry {
       requestedAt: req.requestedAt,
       accounts: req.accounts,
       keys: req.keys,
+      devices: req.devices || {},
       viewer: req.from,
       host: req.to,
       tokens: { [req.from]: randomToken(24), [req.to]: randomToken(24) },
@@ -43,15 +69,17 @@ class SessionRegistry {
       backlog: new Map(),
     };
     this.sessions.set(session.id, session);
+    this.index(session.viewer, 'sessions', session);
+    this.index(session.host, 'sessions', session);
     return session;
   }
 
   requestsFor(deviceId) {
-    return [...this.requests.values()].filter((r) => r.from === deviceId || r.to === deviceId);
+    return [...(this.byDevice.get(deviceId)?.requests || [])];
   }
 
   sessionsFor(deviceId) {
-    return [...this.sessions.values()].filter((s) => s.viewer === deviceId || s.host === deviceId);
+    return [...(this.byDevice.get(deviceId)?.sessions || [])];
   }
 }
 

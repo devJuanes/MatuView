@@ -84,7 +84,7 @@ sudo chown root:root /etc/nginx/conf.d/matuview.conf
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Antes de recargar debe existir el certificado en `/etc/letsencrypt/live/SIGNALING_HOST/`. Si aún no existe, emítelo con `sudo certbot certonly --standalone -d SIGNALING_HOST` o con `webroot` en `/var/www/html`. El sitio es independiente y solo publica `/v1/auth/`, `/health` y el WebSocket en `/`.
+Antes de recargar debe existir el certificado en `/etc/letsencrypt/live/SIGNALING_HOST/`. Si aún no existe, emítelo con `sudo certbot certonly --standalone -d SIGNALING_HOST` o con `webroot` en `/var/www/html`. El sitio es independiente y publica la página de MatuView en `/`, la API, las descargas y el WebSocket.
 
 ## 3. STUN y TURN con coturn
 
@@ -130,9 +130,28 @@ Escribe el dominio oficial en `src/main/core/official.json` y genera los instala
 {
   "signaling": "wss://SIGNALING_HOST",
   "accounts": "",
-  "website": "https://matubyte.com/"
+  "website": "https://matubyte.com/",
+  "updateKey": "<clave pública generada con npm run release -- keygen>"
 }
 ```
+
+## 6. Publicar una actualización
+
+Desde el equipo donde se compila:
+
+```bash
+npm run release -- bump patch
+npm run build:all
+npm run release -- publish --notes=$'Mejoras de rendimiento\nCorrecciones menores'
+```
+
+`publish` firma la versión, sube los instaladores a GitHub Releases y la registra en la tabla `app_releases`. El servidor revisa esa tabla cada 15 segundos, descarga los instaladores a `server/data/releases` y avisa al instante a las aplicaciones conectadas. La página de descargas usa esa misma versión.
+
+- `--mandatory` al publicar, o `npm run release -- mandatory 1.0.1`, obliga a actualizar.
+- `npm run release -- mandatory 1.0.1 off` vuelve a hacerla opcional.
+- `npm run release -- withdraw 1.0.1` la retira.
+
+La clave de firma está en `~/.config/matuview-release/signing.pem`. Guarda una copia de seguridad: sin ella las aplicaciones instaladas no aceptarán nuevas versiones.
 
 ## Desarrollo
 

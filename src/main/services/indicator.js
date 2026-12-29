@@ -1,47 +1,51 @@
 'use strict';
 
-const { nativeTheme } = require('electron');
-const i18n = require('../../shared/i18n');
-const { createIndicatorWindow, APP_ORIGIN } = require('../core/windowing');
+const { Tray, Menu, nativeImage } = require('electron');
+const { ICON } = require('../core/windowing');
+const { t } = require('../../shared/i18n');
 
+/** Discreet tray presence while this computer is being shared. The session controls live in the app header. */
 class Indicator {
-  constructor() {
-    this.win = null;
+  constructor(actions = {}) {
+    this.actions = actions;
+    this.tray = null;
+    this.key = '';
   }
 
-  async show() {
-    if (this.win && !this.win.isDestroyed()) return;
-    const win = createIndicatorWindow();
-    this.win = win;
-    this.loading = win.loadURL(`${APP_ORIGIN}/indicator.html`).then(() => {
-      if (!win.isDestroyed()) {
-        win.setTitle(`MatuView · ${i18n.t('indicator.window')}`);
-        win.showInactive();
-      }
-    });
-    await this.loading;
-  }
-
-  get contents() {
-    return this.win && !this.win.isDestroyed() ? this.win.webContents : null;
+  show() {
+    if (this.tray) return;
+    try {
+      const size = process.platform === 'win32' ? 16 : 22;
+      this.tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: size, height: size }));
+      this.tray.setToolTip('MatuView');
+      this.tray.on('click', () => this.actions.show?.());
+    } catch (err) {
+      console.warn('tray:', err.message);
+      this.tray = null;
+    }
   }
 
   update(state) {
-    const contents = this.contents;
-    if (!contents) return;
-    const send = () => {
-      if (contents.isDestroyed()) return;
-      this.win?.setTitle(`MatuView · ${i18n.t('indicator.window')}`);
-      contents.send('indicator:state', { ...state, theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light', language: i18n.language, strings: i18n.strings('indicator.') });
-    };
-    if (contents.isLoading()) contents.once('did-finish-load', send);
-    else send();
+    if (!this.tray || !state?.peer) return;
+    const controlling = state.control === 'granted';
+    const label = t(controlling ? 'indicator.controlling' : 'indicator.viewing', { name: state.peer.name });
+    const key = `${label}|${state.control}`;
+    if (key === this.key) return;
+    this.key = key;
+    this.tray.setToolTip(label.slice(0, 120));
+    this.tray.setContextMenu(Menu.buildFromTemplate([
+      { label, enabled: false },
+      { type: 'separator' },
+      { label: t('indicator.open'), click: () => this.actions.show?.() },
+      ...(state.control !== 'off' ? [{ label: t('indicator.revoke'), click: () => this.actions.revoke?.() }] : []),
+      { label: t('indicator.end'), click: () => this.actions.end?.() },
+    ]));
   }
 
   hide() {
-    const win = this.win;
-    this.win = null;
-    if (win && !win.isDestroyed()) win.destroy();
+    if (this.tray && !this.tray.isDestroyed()) this.tray.destroy();
+    this.tray = null;
+    this.key = '';
   }
 }
 

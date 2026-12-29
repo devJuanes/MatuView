@@ -1,5 +1,6 @@
 {
-  "signaling": "",
+  "signaling": "wss://matuview.matubyte.com",
   "accounts": "",
-  "website": "https://matubyte.com/"
+  "website": "https://matubyte.com/",
+  "updateKey": "MCowBQYDK2VwAyEA7yD0hiaeVRgioOujQHn+t8x8OnLvSjBcU0VtuPOtizI="
 }

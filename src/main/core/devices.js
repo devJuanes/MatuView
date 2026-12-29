@@ -47,6 +47,20 @@ class DeviceBook {
     return Boolean(entry && entry.authorized && entry.publicKey === peer.publicKey);
   }
 
+  /** A trusted device connects, takes control and exchanges files without asking. */
+  isTrusted(peer) {
+    const entry = this.get(peer.id);
+    return Boolean(entry && entry.trusted === true && entry.authorized && entry.publicKey && entry.publicKey === peer.publicKey && this.pinnedKey(peer.id) === peer.publicKey);
+  }
+
+  setTrusted(id, trusted) {
+    const entry = this.require(id);
+    v.boolean(trusted, 'trusted');
+    if (trusted) this.setAuthorized(id, true);
+    entry.trusted = trusted;
+    this.save();
+  }
+
   add({ id, alias, peer } = {}) {
     v.deviceId(id);
     if (id === this.selfId) v.error('errors.selfDevice');
@@ -60,6 +74,7 @@ class DeviceBook {
       platform: peer?.platform || '',
       publicKey: known,
       authorized: false,
+      trusted: false,
       addedAt: new Date().toISOString(),
     });
     this.save();
@@ -80,6 +95,7 @@ class DeviceBook {
     }
     if (authorized) entry.publicKey = key;
     entry.authorized = v.boolean(authorized, 'authorized');
+    if (!authorized) entry.trusted = false;
     this.save();
   }
 
@@ -96,6 +112,7 @@ class DeviceBook {
     if (entry) {
       entry.publicKey = null;
       entry.authorized = false;
+      entry.trusted = false;
     }
     this.save();
   }

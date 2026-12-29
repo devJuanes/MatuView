@@ -279,6 +279,40 @@ class AuthService extends EventEmitter {
     return list;
   }
 
+  async history() {
+    const data = await this.call((token) => this.provider.history(token));
+    const outcomes = ['completed', 'rejected', 'cancelled', 'failed'];
+    return (Array.isArray(data.entries) ? data.entries : []).slice(0, 200).flatMap((e) => {
+      try {
+        const started = Date.parse(e.startedAt);
+        const ended = Date.parse(e.endedAt);
+        if (!started || !ended) return [];
+        return [{
+          id: v.token(e.id),
+          direction: v.oneOf(e.direction, 'direction', ['incoming', 'outgoing']),
+          peerId: v.deviceId(e.peerId),
+          peerName: e.peerName ? v.text(e.peerName, 'name') : '',
+          platform: ['win32', 'darwin', 'linux', 'other'].includes(e.platform) ? e.platform : '',
+          startedAt: new Date(started).toISOString(),
+          endedAt: new Date(ended).toISOString(),
+          duration: Math.max(0, Math.round(Number(e.duration) || 0)),
+          outcome: outcomes.includes(e.outcome) ? e.outcome : 'failed',
+          control: e.control === true,
+          relayed: typeof e.relayed === 'boolean' ? e.relayed : null,
+          unattended: e.unattended === true,
+          reason: '',
+          synced: true,
+        }];
+      } catch { return []; }
+    });
+  }
+
+  async hideHistory(id) {
+    if (id) v.token(id);
+    await this.call((token) => this.provider.hideHistory(token, id));
+    return true;
+  }
+
   async revokeDevice(id) {
     v.deviceId(id);
     await this.call((token) => this.provider.revokeDevice(token, id));

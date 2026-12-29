@@ -176,6 +176,8 @@ class Signaling {
     this.registry.attach(id, client);
     this.send(client, { type: 'registered', id, turn: hasTurn(this.config), stun: this.config.stunUrls.length > 0 });
     this.resume(client, msg.resume);
+    const release = this.releases?.payload();
+    if (release) this.send(client, { type: 'update.available', release });
     this.log('info', `registered ${id}`);
     return undefined;
   }
@@ -334,6 +336,7 @@ class Signaling {
     const req = this.sessions.createRequest(requestId, from, target, timer);
     req.accounts = { [from]: client.account?.id || null, [target]: peer.account?.id || null };
     req.keys = { [from]: client.device.publicKey, [target]: peer.device.publicKey };
+    req.devices = { [from]: client.device, [target]: peer.device };
 
     this.send(client, { type: 'session.pending', requestId, peer: peer.device });
     this.send(peer, { type: 'session.incoming', requestId, peer: client.device });
@@ -369,10 +372,28 @@ class Signaling {
       role,
       peer: peer.device,
       iceServers: buildIceServers(this.config, target.device.id),
+      relayBudget: this.relayBudget(),
     });
     start(viewer, 'viewer', client);
     start(client, 'host', viewer);
     this.log('info', `session ${session.viewer} -> ${session.host}`);
+  }
+
+  /** Shares the relay capacity between sessions that currently depend on it. */
+  relayBudget() {
+    const capacity = this.config.relayCapacity || 0;
+    if (!capacity) return null;
+    let relayed = 0;
+    for (const s of this.sessions.sessions.values()) if (s.relayed) relayed += 1;
+    return Math.max(1_500_000, Math.min(12_000_000, Math.floor(capacity / (relayed + 1))));
+  }
+
+  broadcastRelease(release) {
+    if (!release) return;
+    const raw = JSON.stringify({ type: 'update.available', release });
+    for (const client of this.registry.online.values()) {
+      if (client.ws.readyState === 1) client.ws.send(raw);
+    }
   }
 
   ownSession(client, msg) {
@@ -420,7 +441,7 @@ class Signaling {
   }
 
   endSession(session, reason, except) {
-    if (!this.sessions.sessions.delete(session.id)) return;
+    if (!this.sessions.removeSession(session.id)) return;
     for (const timer of session.away.values()) clearTimeout(timer);
     for (const id of [session.viewer, session.host]) {
       if (id !== except) this.sendTo(id, { type: 'session.ended', sessionId: session.id, reason });
@@ -435,6 +456,9 @@ class Signaling {
     const viewer = entry.viewer || entry.from;
     const host = entry.host || entry.to;
     const iso = (ms) => new Date(ms).toISOString();
+    const endedAt = Math.max(Date.now(), entry.requestedAt);
+    const viewerDevice = entry.devices?.[viewer];
+    const hostDevice = entry.devices?.[host];
     this.accounts.db.insert('remote_sessions', {
       request_id: entry.requestId || entry.id,
       viewer_device_id: viewer,
@@ -448,7 +472,16 @@ class Signaling {
       relayed: Boolean(entry.relayed),
       requested_at: iso(entry.requestedAt),
       started_at: entry.connectedAt ? iso(entry.connectedAt) : null,
-      ended_at: iso(Date.now()),
+      ended_at: iso(endedAt),
+      duration_seconds: entry.connectedAt ? Math.max(0, Math.round((endedAt - entry.connectedAt) / 1000)) : 0,
+      viewer_name: viewerDevice?.name?.slice(0, 64) || null,
+      host_name: hostDevice?.name?.slice(0, 64) || null,
+      viewer_platform: viewerDevice?.platform || null,
+      host_platform: hostDevice?.platform || null,
+      viewer_hidden: false,
+      host_hidden: false,
+    }).then(() => {
+      for (const id of [viewer, host]) this.sendTo(id, { type: 'history.updated' });
     }).catch((err) => this.log('warn', `remote session log failed: ${err.message}`));
   }
 }

@@ -15,7 +15,7 @@ function row(entry) {
   return h('div', { class: 'list-row' },
     h('div', { class: `avatar ${outgoing ? 'out' : 'in'}`, title: t(outgoing ? 'history.outgoing' : 'history.incoming') }, icon(outgoing ? 'arrow-up-right' : 'arrow-down-left', 18)),
     h('div', { class: 'grow' },
-      h('div', { class: 'row-title' }, h('strong', { class: 'truncate' }, deviceName(state, entry.peerId, entry.peerName)), badge(t(`history.outcome.${outcome}`), OUTCOME[outcome]), entry.control && badge(t('history.withControl'), 'primary'), entry.unattended && badge(t('history.unattended'), 'warning')),
+      h('div', { class: 'row-title' }, h('strong', { class: 'truncate' }, deviceName(state, entry.peerId, entry.peerName)), badge(t(`history.outcome.${outcome}`), OUTCOME[outcome]), entry.control && badge(t('history.withControl'), 'primary'), entry.unattended && badge(t('history.unattended'), 'neutral')),
       h('div', { class: 'row-sub' },
         h('span', { class: 'mono' }, formatId(entry.peerId)),
         h('span', {}, t(outgoing ? 'history.outgoing' : 'history.incoming')),
@@ -36,7 +36,8 @@ export function renderHistory() {
       }
     },
   });
-  const header = pageHeader(t('nav.history'), t('history.subtitle'), clear);
+  const refresh = button(t('common.refresh'), { iconName: 'refresh-cw', disabled: state.server.state !== 'online', onClick: () => attempt(() => api.history.refresh()) });
+  const header = pageHeader(t('nav.history'), t('history.subtitle'), [refresh, clear]);
   if (!state.history.length) {
     return h('div', { class: 'view' }, header, h('div', { class: 'panel' }, emptyState('history', t('history.emptyTitle'), t('history.emptyText'))));
   }

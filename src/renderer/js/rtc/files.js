@@ -86,6 +86,7 @@ export class FileChannel {
         try {
           const auto = await api.files.incoming({ id, name: msg.name, size: msg.size });
           if (auto === true) this.respond(id, true);
+          else this.onRequest?.({ id, name: String(msg.name || '').slice(0, 200), size: msg.size });
         } catch { this.signal('reject', id); }
         break;
       case 'accept':
@@ -115,6 +116,7 @@ export class FileChannel {
         }
         break;
       case 'cancel':
+        this.onSettled?.(id);
         if (id === this.sending) this.sending = null;
         if (id === this.receiving) { this.receiving = null; this.batch = []; }
         await this.end(id, msg.status === 'failed' ? 'failed' : 'cancelled', '@files.err.peerCancelled');
@@ -140,6 +142,7 @@ export class FileChannel {
   }
 
   respond(id, accept) {
+    this.onSettled?.(id);
     return this.enqueue(async () => {
       if (!accept) {
         this.signal('reject', id);
@@ -154,6 +157,7 @@ export class FileChannel {
   }
 
   cancel(id) {
+    this.onSettled?.(id);
     if (id === this.sending) this.sending = null;
     if (id === this.receiving) { this.receiving = null; this.batch = []; }
     this.signal('cancel', id);
@@ -162,6 +166,7 @@ export class FileChannel {
 
   close() {
     this.closed = true;
+    this.onSettled?.();
     this.sending = null;
     this.receiving = null;
     this.batch = [];

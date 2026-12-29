@@ -4,6 +4,7 @@ const net = require('node:net');
 const { AccountError } = require('./errors');
 const { AccountService } = require('./service');
 const { DeviceDirectory } = require('./devices');
+const { ConnectionHistory } = require('./history');
 const { MatuDB, MatuDBError } = require('./matudb');
 
 const MAX_BODY = 8 * 1024;
@@ -35,6 +36,21 @@ const ROUTES = {
       const id = r.body.id;
       if (typeof id !== 'string' || !/^[1-9]\d{8}$/.test(id) || id === session.device_id) throw new AccountError('invalid_request');
       await r.directory.revoke(account.id, id, r.ctx);
+    },
+  },
+  'history': {
+    method: 'GET', limit: [60, 60_000],
+    run: async (s, r) => {
+      const { session, account } = await s.authenticate(r.token);
+      return { entries: await new ConnectionHistory(s.db).list(account.id, session.device_id) };
+    },
+  },
+  'history/hide': {
+    method: 'POST', body: true, limit: [60, 60_000],
+    run: async (s, r) => {
+      const { session, account } = await s.authenticate(r.token);
+      if (r.body.all !== true && typeof r.body.id !== 'string') throw new AccountError('invalid_request');
+      await new ConnectionHistory(s.db).hide(account.id, session.device_id, r.body.all === true ? undefined : r.body.id);
     },
   },
   'password-reset': { method: 'POST', body: true, limit: [3, 5 * 60_000], run: (s, r) => s.resetPassword(r.body, r.ctx) },

@@ -3,7 +3,7 @@
 const v = require('../../shared/validation');
 const { checkFormat } = require('../services/security/pin');
 
-const GENERAL = ['deviceName', 'quality', 'allowControl', 'allowFiles', 'fileReceive', 'fileLimitMb', 'theme', 'language'];
+const GENERAL = ['deviceName', 'quality', 'allowControl', 'allowFiles', 'fileReceive', 'fileLimitMb', 'theme', 'language', 'notifications', 'notificationSound'];
 const SECURITY = ['accessPolicy', 'unattended', 'lockEnabled', 'autoLockMinutes'];
 
 /** Single entry point for every user preference. Secrets live in SecretStore. */

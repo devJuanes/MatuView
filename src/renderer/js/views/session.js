@@ -1,10 +1,10 @@
 import { t, language } from '../../modules/i18n.js';
 import { h, icon, mount } from '../ui/dom.js';
-import { api, state } from '../store.js';
+import { api, state, navigate } from '../store.js';
 import { formatId, formatDuration, formatTime, deviceName, platformName } from '../format.js';
 import { button, iconButton, badge, attempt, toast } from '../ui/components.js';
 import { saveDevice } from '../ui/connection.js';
-import { rtc, sendChat, sendInput } from '../rtc/controller.js';
+import { rtc, sendChat, sendInput, chatVisible } from '../rtc/controller.js';
 import { InputCapture } from '../rtc/input-capture.js';
 import { activeTransfer } from './transfers.js';
 
@@ -58,6 +58,12 @@ export class SessionView {
     this.side.append(this.tabs, this.chatPanel, this.filesPanel);
   }
 
+  openPanel(mode) {
+    this.sideMode = mode === 'files' ? 'files' : 'chat';
+    this.update();
+    if (this.sideMode === 'chat') this.chatInput.focus();
+  }
+
   setSide(mode) {
     this.sideMode = this.sideMode === mode ? null : mode;
     this.update();
@@ -80,7 +86,7 @@ export class SessionView {
         h('strong', { class: 'truncate' }, deviceName(state, id, s.peer?.name)),
         h('small', { class: 'muted' }, h('span', { class: 'mono' }, formatId(id)), ' · ',
           connected ? (link ? (t(link.relay ? 'session.relay' : 'session.direct')) : t('session.state.connected')) : sessionLabel(s))),
-      s.peer && connected && h('span', { class: 'lock-pill', title: t('session.encryption', { fingerprint: s.peer.fingerprint }) }, icon('lock', 14)),
+      s.peer && connected && h('span', { class: 'lock-pill', title: t('session.encryption') }, icon('lock', 14)),
       s.peer && s.sessionId && !s.peer.saved && iconButton('plus', t('devices.saveThis'), () => saveDevice(id)));
 
     const tools = [];
@@ -89,12 +95,12 @@ export class SessionView {
       if (s.control === 'pending') tools.push(h('span', { class: 'pending-chip' }, icon('loader-circle', 14, 'spin'), t('control.pending')), iconButton('x', t('control.cancelRequest'), () => attempt(() => api.control.stop())));
       if (s.control === 'granted') tools.push(button(t('control.release'), { size: 'sm', iconName: 'pointer-off', onClick: () => attempt(() => api.control.stop()) }));
     }
-    if (this.role === 'host' && s.control !== 'off') tools.push(button(t('control.revoke'), { size: 'sm', iconName: 'pointer-off', onClick: () => attempt(() => api.control.stop()) }));
     if (connected) {
       const filesPending = state.transfers.some((x) => x.status === 'pending');
       if (filesPending && !this.notifiedFile) this.sideMode = 'files';
       this.notifiedFile = filesPending;
-      if (this.sideMode === 'chat') rtc.unread = 0;
+      rtc.chatOpen = this.sideMode === 'chat';
+      if (chatVisible()) rtc.unread = 0;
       tools.push(this.toolToggle('message-square', t('chat.title'), 'chat', rtc.unread), this.toolToggle('folder-sync', t('files.tab'), 'files', state.transfers.length));
       if (this.role === 'viewer') {
         tools.push(iconButton('scan', t(this.input.fit ? 'session.actualSize' : 'session.fit'), () => this.toggleFit()));
@@ -102,7 +108,9 @@ export class SessionView {
       }
     }
     rtc.chatOpen = connected && this.sideMode === 'chat';
-    tools.push(button(t(s.sessionId ? 'session.end' : 'common.cancel'), { size: 'sm', variant: 'danger', iconName: 'phone-off', onClick: () => attempt(() => api.session.end()) }));
+    if (chatVisible()) rtc.unread = 0;
+    // Once a hosted session starts, its actions live in the app header.
+    if (this.role === 'viewer' || !s.sessionId) tools.push(button(t(s.sessionId ? 'session.end' : 'common.cancel'), { size: 'sm', variant: 'danger', iconName: 'phone-off', onClick: () => attempt(() => api.session.end()) }));
     mount(this.tools, tools);
 
     this.input?.setEnabled(s.control === 'granted' && connected);
@@ -146,8 +154,7 @@ export class SessionView {
       const peerName = deviceName(state, s.target, s.peer?.name);
       const key = s.state === 'negotiating' && this.role === 'viewer' && !stream ? 'waitingScreen' : s.state;
       const text = t(`session.wait.${key}`, { name: peerName });
-      mount(this.overlay, h('div', { class: 'overlay-card' }, icon('loader-circle', 28, 'spin'), h('h2', {}, sessionLabel(s)), h('p', {}, text),
-        s.peer && h('div', { class: 'fp-block' }, h('small', {}, t('session.peerFingerprint')), h('code', {}, s.peer.fingerprint))));
+      mount(this.overlay, h('div', { class: 'overlay-card' }, icon('loader-circle', 28, 'spin'), h('h2', {}, sessionLabel(s)), h('p', {}, text)));
     }
     if (this.hostInfo) {
       this.surface.hidden = !stream;
@@ -158,10 +165,10 @@ export class SessionView {
         h('div', { class: 'eyebrow' }, icon('eye', 14), t('session.hosting')),
         h('h2', {}, s.peer ? deviceName(state, s.peer.id, s.peer.name) : ''),
         h('p', { class: 'muted' }, s.peer ? `${platformName(s.peer.platform)} · ${formatId(s.peer.id)}` : ''),
-        control,
+        h('div', { class: 'actions-row' }, control, s.trusted && badge(t('trust.badge'), 'success')),
         state.info.endShortcut && h('p', { class: 'muted small' }, t('session.shortcut', { shortcut: state.info.endShortcut })),
         !stream && state.info.capabilities?.capture === 'portal' && s.state === 'negotiating' && h('p', { class: 'muted small' }, t('platform.capturePortal')),
-        s.peer && h('div', { class: 'fp-block' }, h('small', {}, t('session.visitorFingerprint')), h('code', {}, s.peer.fingerprint)));
+        s.peer && s.sessionId && !s.trusted && h('button', { type: 'button', class: 'link trust-link', onClick: () => navigate('settings', 'trust') }, icon('shield-check', 14), t('trust.manage')));
     }
   }
 
@@ -169,8 +176,9 @@ export class SessionView {
     const visible = s.state === 'connected' && this.sideMode;
     this.side.hidden = !visible;
     if (!visible) return;
-    const tab = (mode, label) => h('button', { type: 'button', class: `tab${this.sideMode === mode ? ' active' : ''}`, onClick: () => { this.sideMode = mode; this.update(); } }, label);
-    mount(this.tabs, tab('chat', t('chat.title')), tab('files', t('files.tab')), h('span', { class: 'grow' }), iconButton('x', t('session.closePanel'), () => this.setSide(this.sideMode)));
+    const tab = (mode, label, count) => h('button', { type: 'button', class: `tab${this.sideMode === mode ? ' active' : ''}`, onClick: () => { this.sideMode = mode; this.update(); } },
+      label, count > 0 && this.sideMode !== mode && h('span', { class: 'tab-count' }, count > 9 ? '9+' : count));
+    mount(this.tabs, tab('chat', t('chat.title'), rtc.unread), tab('files', t('files.tab'), state.transfers.filter((x) => x.status === 'pending').length), h('span', { class: 'grow' }), iconButton('x', t('session.closePanel'), () => this.setSide(this.sideMode)));
     this.chatPanel.hidden = this.sideMode !== 'chat';
     this.filesPanel.hidden = this.sideMode !== 'files';
     const chatKey = `${rtc.chat.length}:${language()}`;
@@ -183,9 +191,17 @@ export class SessionView {
     }
     if (this.sideMode === 'chat' && this.renderedChat !== chatKey) {
       this.renderedChat = chatKey;
-      mount(this.messages, rtc.chat.length ? rtc.chat.map((m) => h('div', { class: `msg ${m.mine ? 'mine' : ''}` },
-        h('p', {}, m.text), h('small', {}, `${m.mine ? t('chat.you') : deviceName(state, s.peer.id, s.peer.name)} · ${formatTime(m.at)}`)))
-        : h('p', { class: 'chat-empty muted small' }, t('chat.empty')));
+      const other = deviceName(state, s.peer.id, s.peer.name);
+      const initial = (other.trim()[0] || '?').toLocaleUpperCase();
+      mount(this.messages, rtc.chat.length ? rtc.chat.map((m, i) => {
+        const first = i === 0 || rtc.chat[i - 1].mine !== m.mine;
+        return h('div', { class: `msg ${m.mine ? 'mine' : 'theirs'}${first ? ' first' : ''}` },
+          !m.mine && h('span', { class: 'msg-avatar', 'aria-hidden': 'true' }, first ? initial : ''),
+          h('div', { class: 'msg-body' },
+            first && h('span', { class: 'msg-author' }, m.mine ? t('chat.you') : other),
+            h('p', { class: 'selectable' }, m.text, h('time', {}, formatTime(m.at)))));
+      })
+        : h('div', { class: 'chat-empty muted small' }, icon('message-square', 22), h('p', {}, t('chat.empty'))));
       this.messages.scrollTop = this.messages.scrollHeight;
     }
     if (this.sideMode === 'files') {

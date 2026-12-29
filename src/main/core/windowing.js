@@ -41,7 +41,7 @@ function createMainWindow() {
     frame: process.platform === 'darwin',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : undefined,
     icon: ICON,
-    webPreferences: { ...secureWebPreferences('preload.js'), backgroundThrottling: false },
+    webPreferences: { ...secureWebPreferences('preload.js'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.removeMenu();
   win.once('ready-to-show', () => win.show());
@@ -68,7 +68,7 @@ function createRemoteWindow(anchor) {
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : undefined,
     fullscreenable: true,
     icon: ICON,
-    webPreferences: { ...secureWebPreferences('remote.js'), backgroundThrottling: false },
+    webPreferences: { ...secureWebPreferences('remote.js'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.removeMenu();
   win.once('ready-to-show', () => {
@@ -81,31 +81,4 @@ function createRemoteWindow(anchor) {
   return win;
 }
 
-function createIndicatorWindow() {
-  const area = screen.getPrimaryDisplay().workArea;
-  const width = 480;
-  const win = new BrowserWindow({
-    width,
-    height: 60,
-    x: Math.round(area.x + (area.width - width) / 2),
-    y: area.y + 12,
-    frame: false,
-    resizable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    closable: false,
-    alwaysOnTop: true,
-    skipTaskbar: false,
-    show: false,
-    title: 'MatuView',
-    backgroundColor: '#ffffff',
-    type: process.platform === 'linux' ? 'toolbar' : undefined,
-    webPreferences: secureWebPreferences('indicator.js'),
-  });
-  win.setAlwaysOnTop(true, 'screen-saver');
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  return win;
-}
-
-module.exports = { APP_ORIGIN, createMainWindow, createRemoteWindow, createIndicatorWindow, hardenWebContents };
+module.exports = { APP_ORIGIN, ICON, createMainWindow, createRemoteWindow, hardenWebContents };

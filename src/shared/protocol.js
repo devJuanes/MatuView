@@ -5,7 +5,7 @@ const v = require('./validation');
 const PROTOCOL_VERSION = 2;
 const MAX_SIGNAL_SIZE = 64 * 1024;
 const PLATFORMS = ['win32', 'darwin', 'linux', 'other'];
-const CONTROL_ACTIONS = ['request', 'grant', 'deny', 'revoke', 'release'];
+const CONTROL_ACTIONS = ['request', 'grant', 'deny', 'revoke', 'release', 'invite'];
 
 function registrationMessage(id, nonce) {
   return `matuview/register/v${PROTOCOL_VERSION}|${id}|${nonce}`;

@@ -225,3 +225,69 @@ test('a session survives a signaling drop and is only connected after the peer l
   const row = db.tables.remote_sessions[0];
   assert.deepStrictEqual([row.status, row.relayed, row.viewer_device_id], ['completed', true, viewer.identity.id]);
 });
+
+test('trusted devices connect and take control while locked, and history is stored centrally', async (t) => {
+  const { db, port } = await server(t);
+  const viewer = await device(t, port, 'Laptop');
+  const host = await device(t, port, 'Desktop');
+  await viewer.auth.register(account);
+  await host.auth.login(account);
+  await viewer.online();
+  await host.online();
+
+  const h = host.sessions;
+  let asked = 0;
+  let enabled = 0;
+  Object.assign(h, {
+    canHostUnattended: () => true,
+    confirmControl: async () => { asked += 1; return false; },
+    ensureIndicator: () => {},
+    input: { kind: 'x11', enable: async () => { enabled += 1; }, disable: () => {}, handle: () => {} },
+    capture: { reset: () => {}, select: () => {}, display: () => null, list: async () => [{ id: 'a' }, { id: 'b' }] },
+  });
+  const peer = { id: viewer.identity.id, publicKey: viewer.identity.toPublic().publicKey, name: 'Laptop', platform: 'linux' };
+  h.devices.add({ id: peer.id, peer });
+  assert.throws(() => h.devices.setTrusted(peer.id, true), { key: 'errors.deviceUnlinked' });
+  h.devices.remember(peer);
+  h.devices.setTrusted(peer.id, true);
+  assert.strictEqual(h.devices.isTrusted(peer), true);
+  assert.strictEqual(h.devices.isTrusted({ ...peer, publicKey: 'other' }), false);
+
+  await h.pin.setup('4321');
+  h.pin.lock();
+  const rtc = once(h, 'rtc');
+  viewer.sessions.connect(host.identity.id);
+  const [config] = await rtc;
+  assert.ok(config.relayBudget > 0);
+  assert.strictEqual(h.snapshot().unattended, true);
+  viewer.sessions.setRtcState('connected');
+  h.setRtcState('connected');
+  await until(() => viewer.sessions.snapshot().control === 'granted');
+  assert.deepStrictEqual([asked, enabled], [0, 1]);
+
+  h.stopControl();
+  await until(() => viewer.sessions.snapshot().control === 'off');
+  viewer.sessions.requestControl();
+  await until(() => viewer.sessions.snapshot().control === 'off');
+  assert.strictEqual(enabled, 1);
+
+  const updated = new Promise((resolve) => viewer.signaling.on('message', (m) => m.type === 'history.updated' && resolve()));
+  viewer.sessions.finish('@reason.youEnded');
+  await updated;
+  assert.strictEqual(db.tables.remote_sessions[0].host_name, 'Desktop');
+  const [entry] = await viewer.auth.history();
+  assert.deepStrictEqual([entry.direction, entry.peerName, entry.control, entry.unattended, entry.outcome], ['outgoing', 'Desktop', true, true, 'completed']);
+  viewer.sessions.history.merge([entry]);
+  assert.strictEqual(viewer.sessions.history.list().length, 1);
+  await viewer.auth.hideHistory(entry.id);
+  assert.deepStrictEqual(await viewer.auth.history(), []);
+  assert.strictEqual((await host.auth.history())[0].direction, 'incoming');
+  await host.auth.hideHistory(null);
+  assert.deepStrictEqual(await host.auth.history(), []);
+
+  h.devices.setTrusted(peer.id, false);
+  const incoming = once(h, 'incoming');
+  viewer.sessions.connect(host.identity.id);
+  await incoming;
+  viewer.sessions.finish();
+});

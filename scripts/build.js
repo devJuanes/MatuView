@@ -100,6 +100,8 @@ async function main() {
     throw new Error(`Configura los endpoints oficiales en src/main/core/official.json. ${err.message}`);
   }
 
+  if (!check && !official.updateKey) throw new Error('Falta updateKey en src/main/core/official.json. Ejecuta npm run release -- keygen.');
+
   const tmp = workspace();
   const interrupt = () => {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -112,7 +114,7 @@ async function main() {
     const output = path.join(tmp, 'out');
     fs.mkdirSync(app);
     copy(path.join(root, 'src'), path.join(app, 'src'));
-    fs.writeFileSync(path.join(app, 'src/main/core/official.json'), `${JSON.stringify({ ...resolved, website: official.website }, null, 2)}\n`);
+    fs.writeFileSync(path.join(app, 'src/main/core/official.json'), `${JSON.stringify({ ...resolved, website: official.website, updateKey: official.updateKey || '' }, null, 2)}\n`);
     checkSecrets(app);
 
     const version = (dep) => lock.packages[`node_modules/${dep}`].version;

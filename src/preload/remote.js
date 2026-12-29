@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('matuview', {
     return () => ipcRenderer.removeListener('event', listener);
   },
   window: { action: invoke('window:action') },
+  chat: { received: invoke('chat:received') },
   devices: { add: invoke('devices:add') },
   session: {
     end: invoke('session:end'), signal: invoke('session:rtc'), rtcState: invoke('session:rtcState'),
@@ -28,6 +29,6 @@ contextBridge.exposeInMainWorld('matuview', {
   files: {
     send: invoke('files:send'), incoming: invoke('files:incoming'), begin: invoke('files:begin'),
     read: invoke('files:read'), write: invoke('files:write'), complete: invoke('files:complete'),
-    end: invoke('files:end'), openFolder: invoke('files:openFolder'),
+    end: invoke('files:end'), openFolder: invoke('files:openFolder'), preview: invoke('files:preview'),
   },
 });

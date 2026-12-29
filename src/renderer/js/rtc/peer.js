@@ -6,6 +6,21 @@ const MAX_RESTARTS = 2;
 
 const ufragOf = (sdp = '') => /^a=ice-ufrag:(.+)$/m.exec(sdp)?.[1].trim() || null;
 
+/** Starts the encoder at a healthier bitrate so the first frames are not blurry. */
+function withStartBitrate(sdp, bitrate) {
+  const start = Math.round(Math.min(bitrate * 0.5, 4_000_000) / 1000);
+  const section = /m=video [\s\S]*?(?=\r?\nm=|$)/.exec(sdp);
+  if (!section) return sdp;
+  let video = section[0];
+  const codecs = [...video.matchAll(/^a=rtpmap:(\d+) (VP8|VP9|H264|AV1)\//gim)].map((m) => m[1]);
+  for (const pt of codecs) {
+    const fmtp = new RegExp(`^(a=fmtp:${pt} [^\\r\\n]*)`, 'm');
+    if (fmtp.test(video)) video = video.replace(fmtp, (line) => (line.includes('x-google-start-bitrate') ? line : `${line};x-google-start-bitrate=${start}`));
+    else video = video.replace(new RegExp(`^(a=rtpmap:${pt} [^\\r\\n]*)`, 'm'), `$1\r\na=fmtp:${pt} x-google-start-bitrate=${start}`);
+  }
+  return sdp.slice(0, section.index) + video + sdp.slice(section.index + section[0].length);
+}
+
 export class PeerSession {
   constructor(config, hooks) {
     this.config = config;
@@ -218,6 +233,7 @@ export class PeerSession {
         this.linkKnown = relay;
         set({ link: { relay } });
         api.session.link(relay).catch(() => {});
+        if (this.videoSender && this.config.relayBudget) this.setQuality(this.level || 'auto', true);
       }
     } catch { /* stats are informative only */ }
   }
@@ -264,17 +280,24 @@ export class PeerSession {
   }
 
   /** Lowers the outgoing video on the viewer's request; never above the host's own limit. */
-  setQuality(level) {
+  setQuality(level, force = false) {
     const sender = this.videoSender;
-    if (!sender || this.closed || this.level === level) return;
+    if (!sender || this.closed || (this.level === level && !force)) return;
     this.level = level;
     const factor = { auto: 1, medium: 0.6, low: 0.35 }[level] || 1;
     const scale = { auto: 1, medium: 1.25, low: 1.75 }[level] || 1;
     this.encoder = (this.encoder || Promise.resolve()).then(async () => {
       const params = sender.getParameters();
       if (!params.encodings?.length) return;
-      params.encodings[0].maxBitrate = Math.max(300_000, Math.round(this.config.quality.bitrate * factor));
-      params.encodings[0].scaleResolutionDownBy = scale;
+      const budget = this.linkKnown && this.config.relayBudget ? Math.min(this.config.quality.bitrate, this.config.relayBudget) : this.config.quality.bitrate;
+      const encoding = params.encodings[0];
+      encoding.maxBitrate = Math.max(300_000, Math.round(budget * factor));
+      encoding.maxFramerate = level === 'low' ? Math.min(15, this.config.quality.fps) : this.config.quality.fps;
+      encoding.scaleResolutionDownBy = scale;
+      encoding.priority = 'high';
+      encoding.networkPriority = 'high';
+      // Text stays readable when the encoder drops frames instead of resolution.
+      params.degradationPreference = level === 'low' ? 'balanced' : 'maintain-resolution';
       await sender.setParameters(params);
     }).catch(() => {});
   }
@@ -301,13 +324,22 @@ export class PeerSession {
     if (p.kind === 'sdp') {
       if (!/a=fingerprint:/i.test(p.sdp)) throw new Error('@reason.badNegotiation');
       const ufrag = ufragOf(p.sdp);
-      await this.pc.setRemoteDescription({ type: p.type, sdp: p.sdp });
+      if (p.type === 'answer' && this.config.quality?.bitrate) {
+        try {
+          await this.pc.setRemoteDescription({ type: p.type, sdp: withStartBitrate(p.sdp, this.config.quality.bitrate) });
+        } catch {
+          await this.pc.setRemoteDescription({ type: p.type, sdp: p.sdp });
+        }
+      } else await this.pc.setRemoteDescription({ type: p.type, sdp: p.sdp });
       this.remoteSet = true;
       this.remoteUfrag = ufrag;
       for (const c of this.pendingIce.splice(0)) {
         if (!c.usernameFragment || !ufrag || c.usernameFragment === ufrag) await this.pc.addIceCandidate(c).catch(() => {});
       }
-      if (p.type === 'answer') this.confirmRecovery();
+      if (p.type === 'answer') {
+        this.setQuality(this.level || 'auto', true);
+        this.confirmRecovery();
+      }
       if (p.type === 'offer') {
         const renegotiation = Boolean(this.answered);
         this.answered = true;

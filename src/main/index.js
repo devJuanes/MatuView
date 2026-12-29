@@ -18,6 +18,9 @@ const { InputController } = require('./services/input');
 const { TransferManager } = require('./services/transfers');
 const { SessionManager } = require('./services/session-manager');
 const { Indicator } = require('./services/indicator');
+const { Notifier } = require('./services/notifier');
+const { Updater, detectKind } = require('./services/updater');
+const { randomToken } = require('../shared/crypto');
 const { registerIpc, remotePrefs, remoteDevices } = require('./ipc');
 const { RemoteWindows } = require('./services/remote-windows');
 const { AccountStore } = require('./core/account-store');
@@ -120,7 +123,27 @@ async function bootstrap() {
   const capture = new CaptureService();
   const input = new InputController();
   const inputProbe = input.probe();
-  const indicator = new Indicator();
+  const showMain = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  };
+  const indicator = new Indicator({
+    show: showMain,
+    revoke: () => { if (sessions.current?.role === 'host') sessions.stopControl(); },
+    end: () => sessions.finish('@reason.youEnded'),
+  });
+  const notifier = new Notifier({ settings, pin });
+  const devUpdates = !app.isPackaged && process.env.MATUVIEW_UPDATE_PREVIEW === '1';
+  const updater = new Updater({
+    baseUrl: config.accounts,
+    version: app.getVersion(),
+    publicKey: config.updateKey,
+    dir: file('updates'),
+    kind: devUpdates ? 'linux-appimage-x64' : detectKind({ packaged: app.isPackaged }),
+    installers: devUpdates ? { 'linux-appimage-x64': async () => {} } : null,
+  });
   const transfers = new TransferManager({ settings, records: transferRecords });
   const presence = new Map();
 
@@ -134,36 +157,45 @@ async function bootstrap() {
   ses.setPermissionCheckHandler((_c, permission, origin) => String(origin).startsWith(APP_ORIGIN) && ['fullscreen', 'display-capture'].includes(permission));
   ses.on('will-download', (event) => event.preventDefault());
 
-  const confirmControl = async (peer, fingerprint, signal) => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    }
-    const { response } = await dialog.showMessageBox(mainWindow || undefined, {
-      type: 'warning',
-      title: i18n.t('dialog.controlTitle'),
-      message: i18n.t('dialog.controlMessage', { name: peer.name }),
-      detail: endShortcut ? i18n.t('dialog.controlDetail', { id: peer.id, fingerprint, shortcut: endShortcut }) : i18n.t('dialog.controlDetailNoShortcut', { id: peer.id, fingerprint }),
-      buttons: [i18n.t('dialog.deny'), i18n.t('dialog.allowControl')],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true,
-      signal,
-    });
-    return response === 1;
-  };
+  let consent = null;
+  const confirmControl = (peer, _fingerprint, signal) => new Promise((resolve) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return resolve(false);
+    showMain();
+    mainWindow.flashFrame(true);
+    app.focus({ steal: true });
+    const id = randomToken();
+    const done = (allowed) => {
+      if (consent?.id !== id) return;
+      clearTimeout(consent.timer);
+      signal.removeEventListener('abort', cancel);
+      consent = null;
+      emit('controlAsk', null);
+      resolve(allowed === true);
+    };
+    const cancel = () => done(false);
+    consent = { id, done, timer: setTimeout(cancel, 60000) };
+    signal.addEventListener('abort', cancel, { once: true });
+    const saved = devices.get(peer.id);
+    emit('controlAsk', { id, name: saved?.alias || peer.name, peerId: peer.id, platform: peer.platform, shortcut: endShortcut });
+    return undefined;
+  });
 
+  // Control is only granted while the app window that shows the session is alive.
   const ensureIndicator = () => {
-    if (!indicator.contents || !indicator.win.isVisible()) {
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isCrashed()) {
       throw new Error(i18n.t('input.err.indicator'));
     }
+    indicator.show();
   };
 
   await inputProbe;
   // Where the desktop asks for its own capture permission, a session always needs someone present.
   const unattendedSupported = !capture.usesSystemPicker;
-  if (!unattendedSupported && settings.get().unattended) settings.update({ unattended: false });
+  if (settings.get().unattended) {
+    // Older versions had one global switch; trust now belongs to each device.
+    if (unattendedSupported) for (const d of devices.list()) if (d.authorized && d.publicKey) devices.setTrusted(d.id, true);
+    settings.update({ unattended: false });
+  }
   sessions = new SessionManager({ identity, settings, devices, history, signaling, capture, input, transfers, confirmControl, ensureIndicator, pin,
     relayOnly: config.relayOnly,
     canHostUnattended: () => Boolean(unattendedSupported && mainWindow && !mainWindow.isDestroyed() && auth.session),
@@ -203,6 +235,11 @@ async function bootstrap() {
     website: config.website,
     diagnostics: () => runDiagnostics({ auth, signaling }),
     info,
+    updater,
+    notifier,
+    showMain,
+    syncHistory: () => syncHistory(),
+    answerControl: (id, allowed) => { if (consent && consent.id === id) consent.done(allowed); },
   });
 
   signaling.on('status', (status) => {
@@ -212,8 +249,26 @@ async function bootstrap() {
       emit('devices', devicesPayload());
     }
   });
-  signaling.on('ready', refreshPresence);
+  let syncing = null;
+  let resync = false;
+  const syncHistory = () => {
+    if (!auth.session || signaling.status.state !== 'online') return Promise.resolve();
+    if (syncing) { resync = true; return syncing; }
+    const account = auth.session.user?.id;
+    syncing = auth.history().then((entries) => {
+      if (!auth.session || auth.session.user?.id !== account) return;
+      history.merge(entries);
+      emit('history', history.list());
+    }).catch((err) => console.warn('history:', err.message)).finally(() => {
+      syncing = null;
+      if (resync) { resync = false; syncHistory(); }
+    });
+    return syncing;
+  };
+  signaling.on('ready', () => { refreshPresence(); syncHistory(); });
   signaling.on('message', (msg) => {
+    if (msg.type === 'update.available') updater.offer(msg.release);
+    if (msg.type === 'history.updated') syncHistory();
     if (msg.type === 'presence' && Array.isArray(msg.devices)) {
       for (const d of msg.devices) presence.set(d.id, Boolean(d.online));
       emit('devices', devicesPayload());
@@ -250,9 +305,8 @@ async function bootstrap() {
     app.focus({ steal: true });
   });
   sessions.on('hosting', () => {
-    indicator.show().then(() => {
-      if (sessions.current?.role === 'host') indicator.update(sessions.snapshot());
-    }).catch((err) => { console.error(err); sessions.finish('@reason.indicatorFailed', 'failed'); });
+    indicator.show();
+    indicator.update(sessions.snapshot());
     let registered = false;
     try { registered = globalShortcut.register(END_SHORTCUT, () => sessions.finish('@reason.youEnded')); } catch { /* unsupported by this desktop */ }
     endShortcut = registered ? SHORTCUT_LABEL : null;
@@ -262,6 +316,7 @@ async function bootstrap() {
   });
   sessions.on('ended', (data) => {
     indicator.hide();
+    notifier.clear();
     globalShortcut.unregister(END_SHORTCUT);
     if (blocker !== null) {
       powerSaveBlocker.stop(blocker);
@@ -286,7 +341,9 @@ async function bootstrap() {
   if (auth.session && pin.configured && settings.get().lockEnabled) pin.lock();
   pin.on('change', () => {
     emit('settings', prefs.get());
-    if (pin.locked && sessions.current?.sessionId && sessions.current.control !== 'off') sessions.stopControl();
+    const s = sessions.current;
+    const keep = s?.role === 'host' && s.peer && devices.isTrusted(s.peer) && !s.controlWithdrawn;
+    if (pin.locked && s?.sessionId && s.control !== 'off' && !keep) sessions.stopControl();
     if (pin.locked && mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()) mainWindow.setFullScreen(false);
     if (pin.locked) for (const { win } of remote.windows.values()) if (win.isFullScreen()) win.setFullScreen(false);
   });
@@ -327,7 +384,19 @@ async function bootstrap() {
   mainWindow.on('leave-full-screen', () => emit('window', { fullscreen: false }));
   mainWindow.on('focus', () => mainWindow.flashFrame(false));
 
+  updater.on('change', (state) => emit('update', state));
+  updater.on('restart', () => {
+    quitting = true;
+    sessions.finish('@reason.appClosed');
+    signaling.disconnect();
+    app.releaseSingleInstanceLock();
+    setTimeout(() => app.quit(), 300);
+  });
+  updater.start();
+
   app.on('will-quit', () => {
+    updater.stop();
+    indicator.hide();
     sessions.finish('@reason.appClosed');
     signaling.disconnect();
   });
@@ -344,6 +413,7 @@ async function bootstrap() {
     emit('auth', state);
   });
   if (auth.session) connectService();
+  powerMonitor.on('resume', () => updater.check());
   powerMonitor.on('resume', () => { if (auth.session && signaling.enabled && signaling.status.state === 'error') signaling.connect(config.signaling); });
 }
 

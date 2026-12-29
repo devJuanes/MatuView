@@ -123,6 +123,14 @@ class MatuDB {
     return rows;
   }
 
+  async recent(table, filters, column, limit = 100) {
+    let q = this.client.from(table).select('*');
+    for (const [key, value] of Object.entries(filters)) q = q.eq(key, value);
+    const rows = await this.query(q.order(column, { ascending: false }).limit(limit));
+    if (!Array.isArray(rows)) throw new MatuDBError(502, 'Unexpected MatuDB rows');
+    return rows;
+  }
+
   async whereIn(table, column, values) {
     if (!values.length) return [];
     if (!values.every((value) => /^[A-Za-z0-9_-]+$/.test(String(value)))) throw new Error('Invalid IN filter');

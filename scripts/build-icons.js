@@ -14,6 +14,8 @@ const ICONS = [
   'monitor-up', 'keyboard', 'eye-off', 'mail', 'user', 'log-out', 'moon', 'sun', 'arrow-left', 'circle-alert',
   'circle-user-round', 'file-text', 'palette', 'languages', 'lock-open', 'hand', 'ban', 'shield-off',
   'activity', 'external-link', 'circle-minus', 'network', 'monitor-smartphone', 'chevron-up', 'chevron-down',
+  'image', 'file-spreadsheet', 'presentation', 'file-archive', 'file-video', 'file-audio', 'file-code', 'package',
+  'bell', 'volume-2', 'zap', 'sparkles', 'circle-arrow-up',
 ];
 
 const dir = path.join(path.dirname(require.resolve('lucide-static/package.json')), 'icons');

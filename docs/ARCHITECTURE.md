@@ -5,7 +5,7 @@
 | Componente | Responsabilidad |
 | --- | --- |
 | Proceso principal (`src/main`) | Identidad, configuración, conexión WebSocket, estado de sesión, consentimiento, entrada nativa y acceso a archivos |
-| Preload (`src/preload/`) | Puentes restringidos para la ventana principal, la ventana remota y el indicador |
+| Preload (`src/preload/`) | Puentes restringidos para la ventana principal y la ventana remota |
 | Interfaz (`src/renderer`) | Vistas, `RTCPeerConnection` y canales de datos |
 | Servidor (`server`) | Registro de dispositivos, solicitudes y retransmisión de señales y API de cuentas con MatuDB |
 

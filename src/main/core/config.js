@@ -42,14 +42,15 @@ function devOverrides(env, envFile) {
 
 function resolveConfig({ packaged, env = process.env, source = official, envFile = path.join(__dirname, '..', '..', '..', '.env') }) {
   const website = String(source.website || '');
+  const updateKey = String(source.updateKey || '');
   if (packaged) {
-    return { ...releaseEndpoints(source), website, development: false, relayOnly: false };
+    return { ...releaseEndpoints(source), website, updateKey, development: false, relayOnly: false };
   }
   const dev = devOverrides(env, envFile);
   const local = /^\d{2,5}$/.test(dev.MATUVIEW_PORT) ? `ws://127.0.0.1:${dev.MATUVIEW_PORT}` : LOCAL.signaling;
   const signaling = validateServerUrl(dev.MATUVIEW_SERVER_URL || source.signaling || local);
   const accounts = dev.MATUVIEW_AUTH_URL || (dev.MATUVIEW_SERVER_URL ? '' : source.accounts) || accountsFromSignaling(signaling);
-  return { signaling, accounts, website, development: true, relayOnly: dev.MATUVIEW_RELAY_ONLY === '1' };
+  return { signaling, accounts, website, updateKey, development: true, relayOnly: dev.MATUVIEW_RELAY_ONLY === '1' };
 }
 
 module.exports = { resolveConfig, releaseEndpoints, accountsFromSignaling };
